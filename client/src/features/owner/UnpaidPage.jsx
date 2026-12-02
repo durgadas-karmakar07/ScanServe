@@ -1,4 +1,4 @@
-import { Banknote, LoaderCircle, RotateCw, Smartphone } from 'lucide-react';
+import { Banknote, LoaderCircle, RotateCw, Smartphone, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getUnpaidOrders, markOrderPaid } from '../../api/orders.js';
 import Alert from '../../components/ui/Alert.jsx';
@@ -19,7 +19,7 @@ const readyLabel = (order, now) => `Ready ${timeAgo(order.readyAt ?? order.creat
 // so the owner can see who still has to pay and mark it paid). Updates live: a new Ready adds an
 // order, a customer paying or a cancel removes it.
 export default function UnpaidPage() {
-  const { token, withAuth } = useAuth();
+  const { token, withAuth, restaurant } = useAuth();
   const { showToast } = useToast();
   const [list, setList] = useState({
     status: 'loading',
@@ -138,6 +138,9 @@ export default function UnpaidPage() {
   return (
     <>
       <div className="flex flex-col gap-1">
+        <p className="hidden text-eyebrow font-semibold text-text-muted uppercase lg:block">
+          {restaurant.name}
+        </p>
         <h1 ref={headingRef} tabIndex={-1} className="text-h1 outline-none">
           Unpaid
         </h1>
@@ -167,14 +170,24 @@ export default function UnpaidPage() {
       {list.status === 'ready' && (
         <>
           {list.error && <Alert>Could not refresh the list. {list.error.message}</Alert>}
-          <Card className="flex items-baseline justify-between gap-3">
-            <span className="font-semibold">
-              {list.count === 1 ? '1 order' : `${list.count} orders`} to collect
-            </span>
-            <span className="text-[1.75rem] leading-none font-bold tabular-nums">
+          <div className="flex flex-col gap-4 rounded-card bg-night p-6 text-white shadow-card sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white/10 text-accent-on-night">
+                <Wallet size={24} aria-hidden="true" />
+              </span>
+              <span className="flex flex-col">
+                <span className="text-eyebrow font-semibold text-accent-on-night uppercase">
+                  To collect
+                </span>
+                <span className="text-white/80">
+                  {list.count === 1 ? '1 order' : `${list.count} orders`} ready but not paid
+                </span>
+              </span>
+            </div>
+            <span className="font-serif text-section leading-none tabular-nums">
               {formatRupees(list.amount)}
             </span>
-          </Card>
+          </div>
 
           {list.hasMore && (
             <Alert>
@@ -187,36 +200,35 @@ export default function UnpaidPage() {
               Nothing unpaid. An order shows here after you tap Ready, until it is paid.
             </p>
           ) : (
-            <ul className="flex flex-col gap-3" aria-label="Unpaid orders, newest first">
+            <ul className="grid gap-4 lg:grid-cols-2" aria-label="Unpaid orders, newest first">
               {list.orders.map((order) => {
                 const isBusy = busyIds.has(order.id);
                 return (
                   <li key={order.id}>
-                    <Card className="flex flex-col gap-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 flex-col">
-                          <span className="text-h2 leading-tight font-bold tabular-nums">
-                            #{order.orderNumber}{' '}
-                            <span className="font-sans text-h2 font-semibold break-words">
-                              {order.customerName}
-                            </span>
-                          </span>
-                          <span className="text-text-muted">{readyLabel(order, now)}</span>
-                        </div>
-                        <span className="shrink-0 text-h2 font-bold tabular-nums">
+                    <Card className="flex h-full flex-col gap-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-semibold text-accent tabular-nums">
+                          #{order.orderNumber}
+                        </span>
+                        <span className="text-base text-text-muted">{readyLabel(order, now)}</span>
+                      </div>
+                      <div className="flex items-end justify-between gap-3">
+                        <h2 className="min-w-0 text-h2 break-words">{order.customerName}</h2>
+                        <span className="shrink-0 text-h2 leading-tight font-bold tabular-nums">
                           {formatRupees(order.total)}
                         </span>
                       </div>
-                      <p className="break-words text-text-muted">
+                      <p className="text-base break-words text-text-muted">
                         {order.items.map((item) => `${item.qty} × ${item.name}`).join(', ')}
                       </p>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="mt-auto grid grid-cols-2 gap-2">
                         <Button
                           ref={(node) => {
                             if (node) firstButtonRefs.current.set(order.id, node);
                             else firstButtonRefs.current.delete(order.id);
                           }}
                           variant="secondary"
+                          size="compact"
                           aria-disabled={isBusy || undefined}
                           onClick={() => markPaid(order, 'upi')}
                         >
@@ -225,6 +237,7 @@ export default function UnpaidPage() {
                         </Button>
                         <Button
                           variant="secondary"
+                          size="compact"
                           aria-disabled={isBusy || undefined}
                           onClick={() => markPaid(order, 'cash')}
                         >

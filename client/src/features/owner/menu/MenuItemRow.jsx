@@ -28,7 +28,7 @@ export default function MenuItemRow({ item, isUpdating, onToggleAvailable, onEdi
             </span>
           </span>
           {item.description && (
-            <span className="line-clamp-2 max-w-full text-sm break-words text-text-muted">
+            <span className="line-clamp-2 max-w-full text-base break-words text-text-muted">
               {item.description}
             </span>
           )}

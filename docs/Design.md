@@ -43,11 +43,11 @@ All text/background pairs used for text meet WCAG AA (4.5:1). White on burnt ora
 
 **Kitchen screen:** night background, `night-soft` cards, text `stone-50`, muted `stone-400`, a green Ready button with white text, orders waiting 10+ minutes in amber.
 
-Cards use a soft shadow (`shadow-card`) instead of a border.
+Cards use a soft shadow (`shadow-card`) instead of a border. Screenshots in device frames on the landing page use the deeper `shadow-device`.
 
 ## 3. Typography
 
-- **DM Serif Display** (one weight, 400) for the café name, page and section titles, dish names on the dish page, order numbers on the customer and kitchen screens. The browser is not allowed to fake a bold version (`font-synthesis: none`).
+- **DM Serif Display** (one weight, 400, plus its italic for the accent line of the landing headline) for the café name, page and section titles, dish names on the dish page, order numbers on the customer and kitchen screens. The browser is not allowed to fake a bold or italic version (`font-synthesis: none`).
 - **Hind** (400, 500, 600) for everything else. Prices, counts and order numbers in lists are Hind bold with `tabular-nums`. Always show the rupee sign: `₹120`.
 - Base size **18px** on customer screens; body line height 1.5.
 - Small spaced capitals (`text-eyebrow`, 12px, 0.18em) only for a few labels, like a printed menu: "Welcome to" in the hero, a dish's category on the dish page, the date on the dashboard, "Manage" in the sidebar.
@@ -58,6 +58,8 @@ Cards use a soft shadow (`shadow-card`) instead of a border.
 | Page title (`text-h1`) | DM Serif Display | 30px |
 | Section title (`text-h2`) | DM Serif Display | 22px |
 | Body | Hind | 18px (16px for small text) |
+| Landing headline (`text-hero`, `text-hero-lg`) | DM Serif Display | 48px (72px from 1024px) |
+| Landing section title (`text-section`, `text-section-lg`) | DM Serif Display | 36px (48px from 1024px) |
 
 ## 4. Components
 
@@ -79,6 +81,10 @@ Cards use a soft shadow (`shadow-card`) instead of a border.
 | Toast | Bottom of the screen, 3 seconds, one line of plain language |
 | Inputs | Height 52px, 18px text, radius 12px, visible label above (no placeholder-only labels) |
 | Icons | `lucide-react`, 20–24px, next to a text label in buttons |
+| Owner pages (Menu, Unpaid, QR poster, Settings) | Header: from 1024px the café name in small capitals above the serif title (phones already show it in the top bar), then one muted line. Unpaid: a night "To collect" card (orange icon circle, small-caps label, count, serif total), then order cards like queue cards (orange `#number`, ready time, customer name in serif, total, items, compact "Paid UPI" / "Paid cash"), two columns from 1024px. Menu: dish rows with 72px photos (96px from 640px). QR poster: from 1024px the poster on the left and a "Put it up in three steps" card with Print poster and Open menu link on the right. Settings: two columns from 1024px (taking orders and café details on the left; look of the menu, menu link and account on the right) |
+| Page not found | Night background with the landing grid and glows, the logo (links home), a large orange serif "404", the title, one line and an orange "Go to home" pill with a dark arrow circle |
+| Owner log in and register | Same look as the landing page: on phones a slim night bar with the logo (links home) above the form; from 1024px two halves, a night panel (grid and glows, logo, serif promise with an italic orange line, the three promises with green checks, the customer menu in a phone frame fading into the panel) and the form on cream (serif title, muted line, white card, link to the other page) |
+| Landing page (`/`) | Sticky night header (logo, section links from 768px, Log in or Dashboard, orange "Create your café" from 640px). Night hero with a faint grid and orange and olive glows: eyebrow pill with the live dot, serif headline with an italic orange second line, one line of text, "Create your café" (orange pill with dark arrow circle) and "Try the live demo" (outlined), three promises with green checks, and the customer menu in a phone frame with two floating cards. Then cream "How it works" (four numbered step cards and a night band of numbers), warm "Features" (one row per screen, screenshot in a phone, tablet or laptop frame, alternating sides from 1024px), FAQ as native `<details>` cards, a night closing band with the same two buttons, and a night footer. Entrance and floating motion (`animate-rise`, `animate-float`) stop under reduced motion |
 
 ## 5. Key screens
 

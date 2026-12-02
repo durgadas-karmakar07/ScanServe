@@ -1,11 +1,12 @@
 // A dish photo, or a tile with the dish's first letter in the serif face when there is no
 // photo, so the menu never shows a broken image.
 // variant: 'card' (4:3, fills a dish card), 'hero' (the dish page, square-ish, rounded bottom),
-// 'thumb' (72px square in owner lists). tone: 'light' on cream, 'dark' inside dark cards.
+// 'thumb' (72px square in owner lists, 96px from 640px). tone: 'light' on cream, 'dark' inside
+// dark cards.
 const FRAMES = {
   card: 'aspect-[4/3] w-full',
   hero: 'aspect-square max-h-[52dvh] w-full rounded-b-[2rem] sm:aspect-[4/3]',
-  thumb: 'size-18 shrink-0 rounded-xl',
+  thumb: 'size-18 shrink-0 rounded-2xl sm:size-24',
 };
 
 const TILES = {
@@ -31,8 +32,8 @@ export default function DishPhoto({
         alt=""
         loading={variant === 'hero' ? 'eager' : 'lazy'}
         decoding="async"
-        width={isThumb ? 72 : 640}
-        height={isThumb ? 72 : 480}
+        width={isThumb ? 96 : 640}
+        height={isThumb ? 96 : 480}
         className={`${frame} object-cover ${TILES[tone]} ${dimmed}`}
       />
     );

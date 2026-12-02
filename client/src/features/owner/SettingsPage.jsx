@@ -88,105 +88,120 @@ export default function SettingsPage() {
 
   return (
     <>
-      <h1 className="text-h1">Settings</h1>
-
-      <Card>
-        <Switch
-          label="Taking orders"
-          description={
-            restaurant.isAcceptingOrders
-              ? 'Customers can order now.'
-              : 'Paused: customers can see the menu but cannot order.'
-          }
-          checked={restaurant.isAcceptingOrders}
-          disabled={isTogglingOrders}
-          onChange={toggleOrders}
-        />
-      </Card>
-
-      <Card>
-        <form ref={formRef} className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-          <h2 className="text-h2">Café details</h2>
-          {formError && <Alert ref={alertRef}>{formError.message}</Alert>}
-          <Input
-            id="settings-name"
-            name="name"
-            label="Café name"
-            autoComplete="organization"
-            required
-            value={form.name}
-            onChange={updateField}
-            error={fieldErrors.name}
-          />
-          <Input
-            id="settings-tagline"
-            name="tagline"
-            label="One line about your café (optional)"
-            hint="Shown under your name, e.g. Home-style Bengali food"
-            maxLength={80}
-            value={form.tagline}
-            onChange={updateField}
-            error={fieldErrors.tagline}
-          />
-          <Input
-            id="settings-upi"
-            name="upiId"
-            label="UPI ID for payments"
-            hint="Money goes straight to this UPI ID, e.g. royalcafe@okaxis"
-            autoCapitalize="none"
-            spellCheck={false}
-            required
-            value={form.upiId}
-            onChange={updateField}
-            error={fieldErrors.upiId}
-          />
-          <Button type="submit" disabled={!isChanged || isSaving}>
-            {isSaving ? (
-              <LoaderCircle size={24} className="animate-spin" aria-hidden="true" />
-            ) : (
-              <Save size={24} aria-hidden="true" />
-            )}
-            {isSaving ? 'Saving…' : 'Save changes'}
-          </Button>
-        </form>
-      </Card>
-
-      <BrandingCard />
-
-      <Card className="flex flex-col gap-3">
-        <h2 className="text-h2">Menu link</h2>
-        <p className="font-semibold break-all">{menuLink}</p>
-        <p className="text-sm text-text-muted">
-          This link cannot be changed, because it is printed on your QR poster.
+      <div className="flex flex-col gap-1">
+        <p className="hidden text-eyebrow font-semibold text-text-muted uppercase lg:block">
+          {restaurant.name}
         </p>
-        <LinkButton to="/owner/qr">
-          <QrCode size={24} aria-hidden="true" />
-          Print QR poster
-        </LinkButton>
-      </Card>
+        <h1 className="text-h1">Settings</h1>
+        <p className="text-text-muted">
+          Your café details, the look of your menu and your account.
+        </p>
+      </div>
 
-      <Card className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-h2">Account</h2>
-          <p>{staff.name}</p>
-          <p className="break-all text-text-muted">{staff.email}</p>
+      {/* Two columns from 1024px: what you change often on the left, the rest on the right. */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="flex flex-col gap-6">
+          <Card>
+            <Switch
+              label="Taking orders"
+              description={
+                restaurant.isAcceptingOrders
+                  ? 'Customers can order now.'
+                  : 'Paused: customers can see the menu but cannot order.'
+              }
+              checked={restaurant.isAcceptingOrders}
+              disabled={isTogglingOrders}
+              onChange={toggleOrders}
+            />
+          </Card>
+
+          <Card>
+            <form ref={formRef} className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+              <h2 className="text-h2">Café details</h2>
+              {formError && <Alert ref={alertRef}>{formError.message}</Alert>}
+              <Input
+                id="settings-name"
+                name="name"
+                label="Café name"
+                autoComplete="organization"
+                required
+                value={form.name}
+                onChange={updateField}
+                error={fieldErrors.name}
+              />
+              <Input
+                id="settings-tagline"
+                name="tagline"
+                label="One line about your café (optional)"
+                hint="Shown under your name, e.g. Home-style Bengali food"
+                maxLength={80}
+                value={form.tagline}
+                onChange={updateField}
+                error={fieldErrors.tagline}
+              />
+              <Input
+                id="settings-upi"
+                name="upiId"
+                label="UPI ID for payments"
+                hint="Money goes straight to this UPI ID, e.g. royalcafe@okaxis"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                value={form.upiId}
+                onChange={updateField}
+                error={fieldErrors.upiId}
+              />
+              <Button type="submit" disabled={!isChanged || isSaving}>
+                {isSaving ? (
+                  <LoaderCircle size={24} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save size={24} aria-hidden="true" />
+                )}
+                {isSaving ? 'Saving…' : 'Save changes'}
+              </Button>
+            </form>
+          </Card>
         </div>
-        <p className="text-sm text-text-muted">
-          Lost a phone, or logged in on someone else's device? Log out everywhere ends every login,
-          including this one and the kitchen screen.
-        </p>
-        <Button
-          variant="secondary"
-          isFullWidth={false}
-          onClick={() => {
-            setLogoutAllError('');
-            setIsConfirmingLogoutAll(true);
-          }}
-        >
-          <LogOut size={24} aria-hidden="true" />
-          Log out everywhere
-        </Button>
-      </Card>
+
+        <div className="flex flex-col gap-6">
+          <BrandingCard />
+
+          <Card className="flex flex-col gap-3">
+            <h2 className="text-h2">Menu link</h2>
+            <p className="font-semibold break-all">{menuLink}</p>
+            <p className="text-base text-text-muted">
+              This link cannot be changed, because it is printed on your QR poster.
+            </p>
+            <LinkButton to="/owner/qr">
+              <QrCode size={24} aria-hidden="true" />
+              Print QR poster
+            </LinkButton>
+          </Card>
+
+          <Card className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-h2">Account</h2>
+              <p>{staff.name}</p>
+              <p className="break-all text-text-muted">{staff.email}</p>
+            </div>
+            <p className="text-base text-text-muted">
+              Lost a phone, or logged in on someone else's device? Log out everywhere ends every
+              login, including this one and the kitchen screen.
+            </p>
+            <Button
+              variant="secondary"
+              isFullWidth={false}
+              onClick={() => {
+                setLogoutAllError('');
+                setIsConfirmingLogoutAll(true);
+              }}
+            >
+              <LogOut size={24} aria-hidden="true" />
+              Log out everywhere
+            </Button>
+          </Card>
+        </div>
+      </div>
 
       {isConfirmingLogoutAll && (
         <Sheet

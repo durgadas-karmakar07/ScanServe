@@ -42,7 +42,7 @@ scanserve/
 ├── client/
 │   ├── index.html
 │   ├── vite.config.js
-│   ├── .env.example           # VITE_API_URL
+│   ├── .env.example           # VITE_API_URL, VITE_DEMO_MENU_URL
 │   └── src/
 │       ├── main.jsx
 │       ├── App.jsx            # routes
@@ -99,7 +99,7 @@ scanserve/
 
 | Route | Screen | Who |
 |---|---|---|
-| `/` | Redirects to `/owner` (which sends logged-out visitors to `/owner/login`) | Anyone |
+| `/` | Landing page: what ScanServe is, how an order flows, real screens, FAQ, and links to create a café, log in or open the live demo menu (static, no API calls except the saved-login check) | Anyone |
 | `/health` | Setup check: can the app reach the API? | Anyone |
 | `/m/:slug` | Menu + cart | Customer |
 | `/m/:slug/order/:orderId` | Order status + pay | Customer |
@@ -293,6 +293,7 @@ CLOUDINARY_API_SECRET=
 
 # client/.env
 VITE_API_URL=http://localhost:5000
+VITE_DEMO_MENU_URL=https://scanserve-cafe.netlify.app/m/tiffin-table   # optional: landing page demo link; empty = /m/tiffin-table on the same site
 ```
 
 **Production:** the server variables are set in the Render dashboard (`NODE_ENV=production`, `CLIENT_ORIGIN` = the Netlify URL, `MONGODB_URI` for the `scanserve-prod` user and the `scanserve_prod` database, its own `JWT_SECRET`). `VITE_API_URL` for the live site is in `netlify.toml` (public value). Atlas allows only the home IP and Render's Singapore outbound ranges.

@@ -91,6 +91,9 @@ export default function MenuEditor() {
     <>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
+          <p className="hidden text-eyebrow font-semibold text-text-muted uppercase lg:block">
+            {restaurant.name}
+          </p>
           <h1 className="text-h1">Menu</h1>
           {menu.status === 'ready' && (
             <p className="text-text-muted">

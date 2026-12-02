@@ -5,6 +5,7 @@ import MenuPage from './features/customer/MenuPage.jsx';
 import OrderStatusPage from './features/customer/OrderStatusPage.jsx';
 import HealthPage from './features/health/HealthPage.jsx';
 import KitchenPage from './features/kitchen/KitchenPage.jsx';
+import LandingPage from './features/landing/LandingPage.jsx';
 import LoginPage from './features/owner/LoginPage.jsx';
 import MenuEditor from './features/owner/menu/MenuEditor.jsx';
 import OverviewPage from './features/owner/OverviewPage.jsx';
@@ -17,7 +18,7 @@ import UnpaidPage from './features/owner/UnpaidPage.jsx';
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/owner" replace />} />
+      <Route path="/" element={<LandingPage />} />
       <Route path="/health" element={<HealthPage />} />
       <Route path="/m/:slug" element={<MenuPage />} />
       <Route path="/m/:slug/order/:orderId" element={<OrderStatusPage />} />

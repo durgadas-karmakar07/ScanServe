@@ -25,7 +25,7 @@ In a small café with two or three people, the owner usually cooks, takes orders
 
 It is built for real tiny cafés, starting with one in Durgapur, West Bengal.
 
-**Live:** [scanserve-cafe.netlify.app](https://scanserve-cafe.netlify.app). Phase 1 (the MVP) is complete: café owners can create an account, build their menu and print a QR poster, and customers can open the menu from the QR (photos, categories, cart), place an order with no login, and the kitchen screen shows it live with a sound; one tap on Ready tells the customer's phone, and the customer pays after eating by UPI or cash while the owner sees an unpaid list. Tested end to end on a real phone with the printed QR. `/health` shows a setup check. The free API server sleeps when idle, so the first visit can take up to a minute.
+**Live:** [scanserve-cafe.netlify.app](https://scanserve-cafe.netlify.app), which opens a landing page with how it works, the features, a FAQ and a live demo menu. Phase 1 (the MVP) is complete: café owners can create an account, build their menu and print a QR poster, and customers can open the menu from the QR (photos, categories, cart), place an order with no login, and the kitchen screen shows it live with a sound; one tap on Ready tells the customer's phone, and the customer pays after eating by UPI or cash while the owner sees an unpaid list. Tested end to end on a real phone with the printed QR. `/health` shows a setup check. The free API server sleeps when idle, so the first visit can take up to a minute.
 
 ## Features
 
@@ -43,6 +43,7 @@ It is built for real tiny cafés, starting with one in Durgapur, West Bengal.
 | Pay after eating: UPI app opens with the amount filled in, or pay cash | 1 | Done |
 | Owner's unpaid list, updated live | 1 | Done |
 | Owner dashboard: today's orders and money (cash / UPI), live order queue, kitchen and unpaid counts | 1 | Done |
+| Landing page at the site root: how it works, features, FAQ, live demo menu | — | Done |
 | Voice kitchen: orders read aloud, customer names called | 2 | Planned |
 | Daily hisab (accounts): past days, top dishes, charts, WhatsApp share (today's numbers are already on the dashboard) | 3 | Planned |
 | Hindi, Bengali and English, installable PWA, push notifications | 4 | Planned |
@@ -50,19 +51,19 @@ It is built for real tiny cafés, starting with one in Durgapur, West Bengal.
 
 ## Screenshots
 
-Screens from a test café (no dish photos uploaded, so dishes show their first letter): phones for customers, a laptop for the owner, a tablet for the kitchen.
+Screens from the demo café **Tiffin & Table** on the live site (the café logo and UPI ID are blurred): phones for customers, a laptop for the owner, a tablet for the kitchen.
 
 | Scan the QR | Pick dishes | One dish | Ready, then pay |
 |---|---|---|---|
-| <img src="docs/screenshots/customer-hero.jpg" alt="Customer menu on a phone: dark hero with the café's initial, Taking orders, Welcome to The Tiffin Room, its tagline and an orange Explore menu button, then the cream Our menu panel" width="200"> | <img src="docs/screenshots/customer-menu.jpg" alt="Our menu with category chips and dark dish cards; Masala Dosa shows quantity 2, Poha is sold out, and the cart bar shows 3 items for ₹190 with View order" width="200"> | <img src="docs/screenshots/dish-page.jpg" alt="Dish page for Veg Thali: large tile, name, category, price and description, with a quantity of 2 and Add to order for ₹240" width="200"> | <img src="docs/screenshots/order-ready-pay.jpg" alt="Order #3 for Rahul is ready; the pay panel shows ₹180, Pay with UPI, the café's UPI ID with Copy UPI ID, and I've paid by UPI" width="200"> |
+| <img src="docs/screenshots/customer-hero.jpg" alt="Customer menu on a phone: the café's cover photo under a dark wash, Taking orders, Welcome to Tiffin & Table, its tagline and an orange Explore menu button, then the cream Our menu panel with dish photos" width="200"> | <img src="docs/screenshots/customer-menu.jpg" alt="Our menu with category chips and dish cards with photos; Chowmein shows quantity 2 and the cart bar shows 3 items for ₹90 with View order" width="200"> | <img src="docs/screenshots/dish-page.jpg" alt="Dish page for Chicken Steam Momo: large photo, name, category, price and description, with a quantity of 2 and Add to order for ₹120" width="200"> | <img src="docs/screenshots/order-ready-pay.jpg" alt="Order #1 for Rahul is ready; the pay panel shows ₹90, Pay with UPI, the café's UPI ID (blurred) with Copy UPI ID, and I've paid by UPI" width="200"> |
 
 **Owner dashboard:** today's orders and money, what is still unpaid, the live order queue and the menu with a sold-out switch, with live counts on Kitchen and Unpaid.
 
-<img src="docs/screenshots/owner-overview.jpg" alt="Owner dashboard on a laptop: dark sidebar with Kitchen 3 and Unpaid 1 badges; cards for 6 orders today, ₹300 collected (cash ₹170, UPI ₹130), ₹180 unpaid and 3 in the kitchen; an order queue of Ready and Cooking orders; menu cards" width="830">
+<img src="docs/screenshots/owner-overview.jpg" alt="Owner dashboard on a laptop: dark sidebar with Kitchen 2 and Unpaid 3 badges; cards for 3 orders today, ₹0 collected, ₹731 unpaid and 2 in the kitchen; an order queue with Cooking and Ready orders; menu cards with dish photos" width="830">
 
 **Kitchen screen:** new orders appear live with a sound; one big **Ready** button per order.
 
-<img src="docs/screenshots/kitchen.jpg" alt="Dark kitchen board with three order cards, each with a big order number, the customer name, the items and a green Ready button" width="600">
+<img src="docs/screenshots/kitchen.jpg" alt="Dark kitchen board with three order cards, each with a big order number, the customer name, the items, the total and a green Ready button" width="600">
 
 ## How it works
 
@@ -168,6 +169,7 @@ If the API cannot reach MongoDB, check that your computer's IP address is allowe
 | Variable | Description |
 |---|---|
 | `VITE_API_URL` | Backend URL, e.g. `http://localhost:5000` |
+| `VITE_DEMO_MENU_URL` | Optional: where "Try the live demo" on the landing page goes. Empty means `/m/tiffin-table` on the same site; locally, use the live site's demo menu (the value in `.env.example`) |
 
 Never commit `.env` files. Only `.env.example` (with empty values) belongs in the repository.
 
