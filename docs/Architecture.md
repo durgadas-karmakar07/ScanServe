@@ -99,7 +99,7 @@ scanserve/
 
 | Route | Screen | Who |
 |---|---|---|
-| `/` | Landing page: what ScanServe is, how an order flows, real screens, FAQ, and links to create a café, log in or open the live demo menu (static, no API calls except the saved-login check) | Anyone |
+| `/` | Landing page: what ScanServe is, how an order flows, real screens, FAQ, and links to create a café, log in or open the live demo menu (static, no API calls except the saved-login check). With a saved owner login, "Create your café" becomes "Go to your café" → `/owner/overview` | Anyone |
 | `/health` | Setup check: can the app reach the API? | Anyone |
 | `/m/:slug` | Menu + cart | Customer |
 | `/m/:slug/order/:orderId` | Order status + pay | Customer |

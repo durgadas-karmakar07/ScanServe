@@ -3,19 +3,22 @@ import Wordmark from '../../components/Wordmark.jsx';
 import CtaButtons from './CtaButtons.jsx';
 import { DEMO_MENU_URL } from './content.js';
 import NightBackdrop from './NightBackdrop.jsx';
-
-// `href` for the demo, because it can be on another site; `to` moves within the app.
-const FOOTER_LINKS = [
-  { to: '/owner/register', label: 'Create your café' },
-  { href: DEMO_MENU_URL, label: 'Live demo' },
-  { to: '/owner/login', label: 'Owner log in' },
-];
+import { useOwnerEntry } from './useOwnerEntry.js';
 
 const FOOTER_LINK_CLASS =
   'inline-flex min-h-12 items-center rounded-full px-3 text-base font-semibold hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
 // The last invitation on a night band, then the footer on the same dark background.
 export default function LandingClosing() {
+  const entry = useOwnerEntry();
+  // `href` for the demo, because it can be on another site; `to` moves within the app. A
+  // logged-in owner does not need "Owner log in".
+  const footerLinks = [
+    { to: entry.to, label: entry.label },
+    { href: DEMO_MENU_URL, label: 'Live demo' },
+    ...(entry.isOwner ? [] : [{ to: '/owner/login', label: 'Owner log in' }]),
+  ];
+
   return (
     <>
       <section
@@ -42,7 +45,7 @@ export default function LandingClosing() {
           </div>
           <nav aria-label="Footer">
             <ul className="flex flex-wrap gap-x-2">
-              {FOOTER_LINKS.map(({ to, href, label }) => (
+              {footerLinks.map(({ to, href, label }) => (
                 <li key={label}>
                   {href ? (
                     <a href={href} className={FOOTER_LINK_CLASS}>

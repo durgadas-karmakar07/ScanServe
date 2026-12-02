@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import Wordmark from '../../components/Wordmark.jsx';
-import { useAuth } from '../../hooks/useAuth.js';
+import { useOwnerEntry } from './useOwnerEntry.js';
 
 const SECTIONS = [
   { href: '#how-it-works', label: 'How it works' },
@@ -11,11 +11,11 @@ const SECTIONS = [
 const LINK_CLASS =
   'inline-flex min-h-12 items-center rounded-full px-4 text-base font-semibold text-white/80 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
-// Sticky night bar: the logo, section links on wider screens, and the owner's way in. A
-// logged-in owner gets a link back to their dashboard instead of "Log in".
+// Sticky night bar: the logo, section links on wider screens, and the owner's way in. Logged
+// out: "Log in" and, from 640px, "Create your café". Logged in: only "Go to your café", shown
+// on phones too.
 export default function LandingHeader() {
-  const { status } = useAuth();
-  const isOwner = status === 'authenticated';
+  const entry = useOwnerEntry();
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-night/85 text-white backdrop-blur">
@@ -35,14 +35,16 @@ export default function LandingHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-1">
-          <Link to={isOwner ? '/owner' : '/owner/login'} className={LINK_CLASS}>
-            {isOwner ? 'Dashboard' : 'Log in'}
-          </Link>
+          {!entry.isOwner && (
+            <Link to="/owner/login" className={LINK_CLASS}>
+              Log in
+            </Link>
+          )}
           <Link
-            to="/owner/register"
-            className="hidden min-h-12 items-center rounded-full bg-accent px-5 text-base font-semibold text-white hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:inline-flex"
+            to={entry.to}
+            className={`${entry.isOwner ? 'inline-flex' : 'hidden sm:inline-flex'} min-h-12 items-center rounded-full bg-accent px-5 text-base font-semibold whitespace-nowrap text-white hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}
           >
-            Create your café
+            {entry.label}
           </Link>
         </div>
       </div>
