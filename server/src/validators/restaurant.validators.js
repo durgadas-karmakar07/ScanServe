@@ -14,6 +14,7 @@ export const updateRestaurantSchema = z
     tagline: optionalLineSchema(80),
     upiId: upiIdSchema,
     isAcceptingOrders: z.boolean(),
+    isDailyReportOn: z.boolean(),
     coverPhoto: photoInputSchema,
     logo: photoInputSchema,
   })

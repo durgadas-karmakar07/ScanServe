@@ -16,6 +16,8 @@ import { supportWhatsAppLink } from '../../lib/support.js';
 import BlockedPhonesCard from './BlockedPhonesCard.jsx';
 import BrandingCard from './BrandingCard.jsx';
 import ChangePasswordCard from './ChangePasswordCard.jsx';
+import DailyReportCard from './DailyReportCard.jsx';
+import OrderAlertsCard from './OrderAlertsCard.jsx';
 
 const toForm = (restaurant) => ({
   name: restaurant.name,
@@ -118,6 +120,10 @@ export default function SettingsPage() {
               onChange={toggleOrders}
             />
           </Card>
+
+          <OrderAlertsCard />
+
+          <DailyReportCard />
 
           <Card>
             <form ref={formRef} className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>

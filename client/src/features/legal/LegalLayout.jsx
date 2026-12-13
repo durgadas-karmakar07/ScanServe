@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import Wordmark from '../../components/Wordmark.jsx';
 import { supportWhatsAppLink } from '../../lib/support.js';
 
-export const LEGAL_UPDATED = '12 December 2026';
+export const LEGAL_UPDATED = '13 December 2026';
 
 const LINK_CLASS =
   'inline-flex min-h-12 items-center font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary';

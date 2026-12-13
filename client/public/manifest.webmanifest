@@ -1,0 +1,11 @@
+{
+  "name": "ScanServe",
+  "short_name": "ScanServe",
+  "description": "QR ordering for small cafés: menu, kitchen and payments.",
+  "start_url": "/owner/overview",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1C1714",
+  "theme_color": "#1C1714",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

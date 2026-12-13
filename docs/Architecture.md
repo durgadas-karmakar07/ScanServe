@@ -118,7 +118,7 @@ scanserve/
 ## 5. Database schema (MongoDB, Mongoose)
 
 ```js
-Restaurant  { name, slug (unique), tagline, upiId, isAcceptingOrders: true, coverPhoto, logo, planEndsAt (null = no end), isSuspended: false, blockedDevices: [{ deviceId, name, blockedAt }] (max 100), createdAt }
+Restaurant  { name, slug (unique), tagline, upiId, isAcceptingOrders: true, coverPhoto, logo, planEndsAt (null = no end), isSuspended: false, isDailyReportOn: true, blockedDevices: [{ deviceId, name, blockedAt }] (max 100), createdAt }
 Staff       { restaurantId, name, email (unique), passwordHash (select: false), role: 'owner', tokenVersion: 0, hasTemporaryPassword: false }
 MenuItem    { restaurantId, name, description, category, price (integer ₹ 1–99999), isVeg, isAvailable: true, photo, sortOrder, createdAt, updatedAt }
 Photo       { publicId, version }   // Cloudinary id in scanserve/<NODE_ENV>/<restaurantId>/<dish|cover|logo>/; URLs are built when sending
@@ -134,6 +134,8 @@ Order       {
   paymentCheckedAt,
   createdAt, readyAt, paidAt, cancelledAt
 }
+PushSubscription { restaurantId, staffId, endpoint (unique, a real browser push service only), keys: { p256dh, auth }, createdAt }   // max 20 per café
+JobRun { _id: 'daily-reports:YYYY-MM-DD', at (TTL 40 days) }   // a nightly job runs once per day
 PasswordReset { staffId (unique), codeHash (HMAC-SHA256 with JWT_SECRET), attempts, expiresAt (TTL, 10 minutes) }
 DailyCounter { restaurantId, date: 'YYYY-MM-DD', lastNumber }   // unique (restaurantId, date)
 RateLimitCounter { _id: '<limit prefix><key>', hits, expiresAt }   // daily upload limits; TTL deletes it
@@ -256,6 +258,10 @@ Each signature is for exactly one photo. It covers `allowed_formats=jpg,jpeg,png
 | PATCH | `/api/orders/:id/payment-check` | Owner | Owner checks a customer-marked payment: `received` / `missing` |
 | POST | `/api/auth/logout-all` | Owner | Log out everywhere: raises `tokenVersion`, cuts the café's kitchen sockets |
 | POST | `/api/auth/change-password` | Owner | Change password: new hash, raises `tokenVersion`, returns a new token for this device |
+| GET | `/api/push/public-key` | Owner | `{ publicKey }` for turning on new-order alerts (`503 PUSH_NOT_CONFIGURED` without VAPID keys) |
+| POST, DELETE | `/api/push/subscriptions` | Owner | Save `{ endpoint, keys }` / forget `{ endpoint }` for this browser; only https endpoints on fcm.googleapis.com, updates.push.services.mozilla.com, web.push.apple.com and *.notify.windows.com (no request forgery) |
+| POST | `/api/push/test` | Owner | `{ endpoint }`: a test alert to this browser only |
+| POST | `/api/jobs/daily-reports` | `X-Job-Secret` | Nightly: each owner with something today gets the day by email (orders, cash/UPI, unpaid, top dishes; not when switched off in Settings), `ADMIN_EMAILS` get the new cafés and totals; once per business day (`JobRun`); `404` without the right secret |
 | POST | `/api/auth/forgot-password` | — | `{ email }` → always `202 { ok: true }` (answered before any lookup); emails a 6-digit code if the account exists; `503 EMAIL_NOT_CONFIGURED` without Brevo; `429` after 3 codes an hour per email (kept in MongoDB) or 10 an hour per network |
 | POST | `/api/auth/reset-password` | — | `{ email, code, newPassword }` → `200 { token, staff, restaurant }`; `400 INVALID_CODE` for any wrong, expired, used or unknown case; wrong tries count like wrong login passwords |
 | GET | `/api/admin/cafes` | Admin | Every café (newest first, max 500) with plan, owner and orders in the last 30 days |
@@ -305,6 +311,8 @@ The server assigns rooms from the verified JWT or device ID; clients cannot pick
 | Web Speech API (`speechSynthesis`) | Voice in the kitchen (built into browsers) | 2 |
 | Cloudinary | Dish photos, café cover and logo (free plan; browser uploads straight to Cloudinary with a signature from our API) | 1 (moved up from 3) |
 | Web Push (`web-push`) | "Food is ready" notifications | 4 |
+| Web Push (`web-push`, moved up 2026-12-13) | New-order alerts on owners' phones: `notifyNewOrder` after every order (not awaited), `public/sw.js` shows them and opens /kitchen on tap; gone browsers (404/410) are forgotten | 2026-12-13 |
+| GitHub Actions (`.github/workflows/daily-reports.yml`) | Starts the nightly reports at 17:00 UTC (10:30 pm IST) with the repository secret `JOB_SECRET` | 2026-12-13 |
 | Brevo (transactional email API, HTTPS, called with `fetch`) | Forgot password codes (free plan: 300 emails a day; Render's free plan blocks SMTP ports, HTTPS is allowed; without an own domain Brevo sends from a brevosend.com address) | 2026-12-13 |
 
 No payment gateway. Money goes straight from the customer's UPI app to the café's UPI ID.
@@ -325,6 +333,9 @@ CLOUDINARY_API_SECRET=
 ADMIN_EMAILS=            # optional: comma list of owner login emails that may open the admin page
 BREVO_API_KEY=           # optional, with MAIL_FROM_EMAIL: Forgot password codes by email (Brevo HTTPS API)
 MAIL_FROM_EMAIL=         # a sender verified in Brevo; MAIL_FROM_NAME defaults to ScanServe
+JOB_SECRET=              # optional: the nightly GitHub Actions job sends it in X-Job-Secret (32+ characters)
+VAPID_PUBLIC_KEY=        # optional, with VAPID_PRIVATE_KEY: new-order alerts (npm run push-keys)
+VAPID_PRIVATE_KEY=
 
 # client/.env
 VITE_API_URL=http://localhost:5000

@@ -95,7 +95,7 @@ Status: **Phase 1 is done (2026-11-24).** Items 2–6, 8 and 9 were checked with
 ## Phase 3 — Hisab & owner tools
 - Daily hisab page: total, cash vs UPI, order count, top dishes, unpaid total (Recharts allowed from this phase). Today's total, cash vs UPI, order count and unpaid total already show on the owner Overview (premium redesign, 2026-11-24, at the developer's request for a dashboard); Phase 3 adds past days, top dishes, charts and sharing
 - "Marked paid by customer" vs "confirmed by owner" shown separately (done early, 2026-12-12, before selling to cafés: "Check these payments" on the Unpaid page)
-- "Share today's hisab" to WhatsApp (`https://wa.me/?text=...`)
+- "Share today's hisab" to WhatsApp (`https://wa.me/?text=...`) (done early, 2026-12-13: "Send today's report on WhatsApp" on the Overview, plus a nightly report email)
 - Owner quick-add with big dish buttons for spoken orders
 - Dish photos with Cloudinary (done early, 2026-11-23, with café cover and logo); optional kitchen PIN for cooks
 
@@ -103,7 +103,7 @@ Status: **Phase 1 is done (2026-11-24).** Items 2–6, 8 and 9 were checked with
 
 ## Phase 4 — Languages & PWA
 - Hindi, Bengali and English for menu UI and voice (`react-i18next` allowed from this phase)
-- PWA install (`vite-plugin-pwa`) and "food is ready" push notification (`web-push`)
+- PWA install (`vite-plugin-pwa`) and "food is ready" push notification (`web-push`) (owners' new-order alerts and a basic manifest were done early, 2026-12-13; customers' alerts and full PWA install are still here)
 - "Your usual" one-tap reorder for returning devices
 
 **Done when:** a Bengali-speaking user can order and hear the kitchen voice in Bengali or the Hindi fallback.

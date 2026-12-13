@@ -1,27 +1,16 @@
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { useApi } from './helpers.js';
+import { startFakeBrevo, useApi } from './helpers.js';
 
-// A stand-in for Brevo's email API on this computer: it keeps what it is asked to send, so the
-// tests can read the code without sending real emails.
-const inbox = [];
-const fakeBrevo = http.createServer((req, res) => {
-  let body = '';
-  req.on('data', (chunk) => (body += chunk));
-  req.on('end', () => {
-    inbox.push({ apiKey: req.headers['api-key'], ...JSON.parse(body) });
-    res.writeHead(201, { 'content-type': 'application/json' }).end('{"messageId":"test"}');
-  });
-});
-await new Promise((resolve) => fakeBrevo.listen(0, resolve));
+const fakeBrevo = await startFakeBrevo();
+const { inbox } = fakeBrevo;
 
 const FROM = 'codes@example.com';
 const api = useApi({
   BREVO_API_KEY: 'test-key-not-a-real-brevo-key',
   MAIL_FROM_EMAIL: FROM,
-  BREVO_API_URL: `http://localhost:${fakeBrevo.address().port}/v3/smtp/email`,
+  BREVO_API_URL: fakeBrevo.url,
 });
 test.after(() => fakeBrevo.close());
 

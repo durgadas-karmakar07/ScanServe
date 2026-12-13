@@ -57,12 +57,26 @@ const envSchema = z.object({
   BREVO_API_KEY: z.string().min(20, 'looks too short').optional(),
   MAIL_FROM_EMAIL: z.email({ error: 'must be an email address' }).optional(),
   MAIL_FROM_NAME: z.string().max(60).default('ScanServe'),
+  // The nightly job (GitHub Actions) sends this in X-Job-Secret to start the daily reports.
+  // Optional: without it the job route is off. At least 32 random characters.
+  JOB_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+  // New-order alerts on the owner's phone (web push). Optional, both or none: make a pair with
+  // npm run push-keys. The private key is a secret; the public one is sent to browsers.
+  VAPID_PUBLIC_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{80,100}$/, 'must be the public key from npm run push-keys')
+    .optional(),
+  VAPID_PRIVATE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{40,50}$/, 'must be the private key from npm run push-keys')
+    .optional(),
   // Only the tests change this (they run a stand-in for Brevo on this computer).
   BREVO_API_URL: z.url().default('https://api.brevo.com/v3/smtp/email'),
 });
 
 const CLOUDINARY_KEYS = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
 const MAIL_KEYS = ['BREVO_API_KEY', 'MAIL_FROM_EMAIL'];
+const PUSH_KEYS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'];
 
 // Treat blank lines like `PORT=` as "not set" so defaults apply instead of empty strings.
 const rawEnv = Object.fromEntries(
@@ -83,6 +97,13 @@ const result = envSchema
       return setCount === 0 || setCount === MAIL_KEYS.length;
     },
     { error: 'set both BREVO_API_KEY and MAIL_FROM_EMAIL, or neither', path: ['BREVO_API_KEY'] },
+  )
+  .refine(
+    (values) => {
+      const setCount = PUSH_KEYS.filter((key) => values[key]).length;
+      return setCount === 0 || setCount === PUSH_KEYS.length;
+    },
+    { error: 'set both VAPID_* keys, or neither', path: ['VAPID_*'] },
   )
   .safeParse(rawEnv);
 

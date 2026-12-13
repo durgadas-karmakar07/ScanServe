@@ -49,6 +49,14 @@ export default function PrivacyPage() {
             guessing and spam orders
           </li>
           <li>to manage the café&apos;s ScanServe plan and answer support requests</li>
+          <li>
+            to email the owner a password reset code when asked, and a nightly report of the
+            day&apos;s orders (it can be switched off in Settings)
+          </li>
+          <li>
+            if the owner turns on new-order alerts: to send them to that phone, using the
+            notification address the browser gives us
+          </li>
         </ul>
         <p>We do not sell data, show advertising, or use tracking or analytics tools.</p>
       </LegalSection>
@@ -56,8 +64,10 @@ export default function PrivacyPage() {
       <LegalSection title="3. Where it is kept">
         <p>
           We use trusted providers to run ScanServe: MongoDB Atlas (database), Render (server),
-          Netlify (website) and Cloudinary (photos). They store data on our behalf only, and some of
-          their servers are outside India. Data travels over encrypted (HTTPS) connections.
+          Netlify (website), Cloudinary (photos) and Brevo (emails). New-order alerts travel
+          encrypted through the browser maker&apos;s alert service (for example Google or Apple),
+          which cannot read them. Providers store data on our behalf only, and some of their servers
+          are outside India. Data travels over encrypted (HTTPS) connections.
         </p>
         <p>
           In the browser we keep only what the app needs to work: the owner&apos;s login and the

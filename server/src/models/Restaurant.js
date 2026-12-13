@@ -26,6 +26,8 @@ const restaurantSchema = new mongoose.Schema(
     planEndsAt: { type: Date, default: null },
     // Paused by the admin (for example, not paid): same effect as a plan that ended.
     isSuspended: { type: Boolean, default: false },
+    // The nightly report email to the owner (Settings switch).
+    isDailyReportOn: { type: Boolean, default: true },
     // Phones the owner blocked from ordering here (fake or prank orders), newest last, at most
     // MAX_BLOCKED_DEVICES. The device ID never leaves the server; the owner sees the name and
     // date and unblocks by the entry's own id.
@@ -79,6 +81,7 @@ restaurantSchema.methods.toPublic = function toPublic() {
     ...this.toCustomer(),
     isAcceptingOrders: this.isAcceptingOrders,
     upiId: this.upiId,
+    isDailyReportOn: this.isDailyReportOn,
     plan: {
       endsAt: this.planEndsAt,
       isSuspended: this.isSuspended,

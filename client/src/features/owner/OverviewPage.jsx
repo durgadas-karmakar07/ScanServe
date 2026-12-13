@@ -5,6 +5,7 @@ import { useAuth } from '../../hooks/useAuth.js';
 import MenuSection from './overview/MenuSection.jsx';
 import OrderQueue from './overview/OrderQueue.jsx';
 import SetupChecklist from './overview/SetupChecklist.jsx';
+import ShareReportButton from './overview/ShareReportButton.jsx';
 import TodayStats from './overview/TodayStats.jsx';
 
 const CLOCK_TICK_MS = 30_000;
@@ -72,6 +73,7 @@ export default function OverviewPage() {
 
       <SetupChecklist />
       <TodayStats summary={summary} error={summaryError} onRetry={refreshSummary} />
+      <ShareReportButton restaurantName={restaurant.name} summary={summary} />
       <OrderQueue liveTick={liveTick} now={now} />
       <MenuSection />
     </>

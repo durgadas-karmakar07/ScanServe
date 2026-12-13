@@ -165,6 +165,8 @@ If the API cannot reach MongoDB, check that your computer's IP address is allowe
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional, all three or none: from the Cloudinary dashboard, for photo uploads |
 | `ADMIN_EMAILS` | Optional: comma-separated login emails of the owner accounts that may open the admin page (`/owner/admin`) |
 | `BREVO_API_KEY`, `MAIL_FROM_EMAIL` | Optional, both or neither: a [Brevo](https://www.brevo.com/) API key and a sender verified in Brevo, for "Forgot password" codes by email |
+| `JOB_SECRET` | Optional: 32+ random characters; the nightly reports job (GitHub Actions secret of the same name) must send it |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Optional, both or neither: keys for new-order alerts on owners' phones; make them with `npm run push-keys` |
 
 **client/.env**
 

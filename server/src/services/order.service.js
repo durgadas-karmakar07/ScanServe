@@ -6,6 +6,7 @@ import { Restaurant } from '../models/Restaurant.js';
 import { emitToDevice, emitToKitchen } from '../socket/emit.js';
 import { AppError } from '../utils/AppError.js';
 import { businessDate, nextOrderNumber } from './counter.service.js';
+import { notifyNewOrder } from './push.service.js';
 
 // Rules.md section 5: at most 2 orders waiting per phone.
 export const MAX_OPEN_ORDERS = 2;
@@ -132,6 +133,10 @@ export async function placeOrder({ slug, deviceId, customerName, lines, checkout
     });
     await Device.updateOne({ deviceId }, { $set: { name: customerName, lastSeenAt: now } });
     emitToKitchen(restaurant._id, 'order:new', order.toKitchen());
+    // Phone alerts for the owner; in the background, so a slow push service never slows the order.
+    notifyNewOrder(restaurant._id, order).catch((err) => {
+      console.error(`[order alert] ${err.message}`);
+    });
     return { order, restaurant, isRepeat: false };
   } finally {
     await unlockDevice(deviceId, lockUntil);

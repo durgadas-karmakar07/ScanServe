@@ -9,7 +9,7 @@ The standards every change to ScanServe follows: libraries, code style, naming, 
 - Server: `express` (v5), `mongoose`, `socket.io`, `zod`, `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `dotenv`
 - Dev: `vite`, `nodemon`, `eslint`, `prettier`, optional `vitest` + `supertest`
 
-**Allowed only from their phase (see `Phases.md`):** `recharts` and `cloudinary` (Phase 3), `react-i18next`, `vite-plugin-pwa` and `web-push` (Phase 4).
+**Allowed only from their phase (see `Phases.md`):** `recharts` and `cloudinary` (Phase 3), `react-i18next`, `vite-plugin-pwa` and `web-push` (Phase 4). `web-push` was added early (2026-12-13, with the developer's OK) for owners' new-order alerts; the service worker is hand-written (`client/public/sw.js`), without `vite-plugin-pwa`.
 
 **Avoid:**
 - TypeScript, Next.js, Redux / Zustand / MobX (use React Context + hooks)

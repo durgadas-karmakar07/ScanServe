@@ -25,6 +25,7 @@ export function useApi(extraEnv = {}) {
       ...(await import('../src/models/DailyCounter.js')),
       ...(await import('../src/models/Device.js')),
       ...(await import('../src/models/PasswordReset.js')),
+      ...(await import('../src/models/PushSubscription.js')),
     };
     disconnectDb = db.disconnectDb;
     await db.connectDb();
@@ -36,11 +37,13 @@ export function useApi(extraEnv = {}) {
 
   after(async () => {
     const { Restaurant, Staff, MenuItem, Order, DailyCounter, Device, PasswordReset } = models;
+    const { PushSubscription } = models;
     // sanitizeFilter is on in the app, so operators written here are marked as trusted.
     const ids = () => mongoose.trusted({ $in: created.restaurantIds });
     const staffIds = (await Staff.find({ restaurantId: ids() }).select('_id')).map((s) => s._id);
     await Promise.all([
       PasswordReset.deleteMany({ staffId: mongoose.trusted({ $in: staffIds }) }),
+      PushSubscription.deleteMany({ restaurantId: ids() }),
       Restaurant.deleteMany({ _id: ids() }),
       Staff.deleteMany({ restaurantId: ids() }),
       MenuItem.deleteMany({ restaurantId: ids() }),
@@ -53,8 +56,8 @@ export function useApi(extraEnv = {}) {
   });
 
   // call('/api/...', { method, body, token, deviceId }) → { status, data, headers }
-  api.call = async (path, { method = 'GET', body, token, deviceId } = {}) => {
-    const headers = {};
+  api.call = async (path, { method = 'GET', body, token, deviceId, headers: extra = {} } = {}) => {
+    const headers = { ...extra };
     if (body) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     if (deviceId) headers['X-Device-Id'] = deviceId;
@@ -115,4 +118,24 @@ export function useApi(extraEnv = {}) {
 
   api.models = () => models;
   return api;
+}
+
+// A stand-in for Brevo's email API on this computer: it keeps what it is asked to send, so tests
+// can read emails without sending real ones. Start it before useApi and pass its url.
+export async function startFakeBrevo() {
+  const inbox = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      inbox.push({ apiKey: req.headers['api-key'], ...JSON.parse(body) });
+      res.writeHead(201, { 'content-type': 'application/json' }).end('{"messageId":"test"}');
+    });
+  });
+  await new Promise((resolve) => server.listen(0, resolve));
+  return {
+    inbox,
+    url: `http://localhost:${server.address().port}/v3/smtp/email`,
+    close: () => server.close(),
+  };
 }

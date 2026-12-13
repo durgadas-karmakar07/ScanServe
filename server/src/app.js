@@ -8,9 +8,11 @@ import adminRoutes from './routes/admin.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import deviceRoutes from './routes/device.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import jobRoutes from './routes/jobs.routes.js';
 import menuRoutes from './routes/menu.routes.js';
 import orderRoutes from './routes/orders.routes.js';
 import publicRoutes from './routes/public.routes.js';
+import pushRoutes from './routes/push.routes.js';
 import restaurantRoutes from './routes/restaurant.routes.js';
 import uploadRoutes from './routes/upload.routes.js';
 
@@ -36,6 +38,8 @@ app.use('/api/uploads', uploadRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/jobs', jobRoutes);
+app.use('/api/push', pushRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

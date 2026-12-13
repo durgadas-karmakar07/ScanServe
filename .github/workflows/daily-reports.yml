@@ -1,0 +1,29 @@
+# Nightly reports: every café owner gets the day's numbers by email, and the ScanServe operator
+# gets the new cafés. The API sends them; this only starts the job. It runs once per day even if
+# triggered twice (the API remembers the day). Needs the repository secret JOB_SECRET, with the
+# same value as JOB_SECRET on the API server.
+name: Daily reports
+
+on:
+  schedule:
+    # 17:00 UTC is 10:30 pm in India. GitHub may start scheduled runs a few minutes late.
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Start the daily reports
+        env:
+          API_URL: https://scanserve-api-xuy5.onrender.com
+          JOB_SECRET: ${{ secrets.JOB_SECRET }}
+        # The free API server may be asleep: allow time to wake up, and retry a few times.
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --max-time 180 --retry 3 --retry-delay 30 --retry-all-errors \
+            -X POST "$API_URL/api/jobs/daily-reports" \
+            -H "X-Job-Secret: $JOB_SECRET"
