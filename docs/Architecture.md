@@ -28,10 +28,10 @@ An order that is `ready` but not `paid` appears in the owner's unpaid list.
 |---|---|
 | Language | JavaScript (ES modules everywhere, `"type": "module"`) |
 | Frontend | React 19 + Vite, React Router, Tailwind CSS v4 (`@tailwindcss/vite`), `socket.io-client`, `lucide-react` icons, `qrcode`, fonts DM Serif Display + Hind via `@fontsource` |
-| Backend | Node.js 20+, Express 5, Mongoose, Socket.io, `zod`, `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `dotenv`; photos on Cloudinary (signed browser uploads, no SDK) |
+| Backend | Node.js 22, Express 5, Mongoose, Socket.io, `zod`, `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `dotenv`; photos on Cloudinary (signed browser uploads, no SDK) |
 | Database | MongoDB Atlas (free tier) |
 | Hosting | Frontend on Netlify, backend on Render (keeps a server running for Socket.io) |
-| Dev tools | `nodemon` (server), ESLint + Prettier, optional Vitest + Supertest |
+| Dev tools | `nodemon` (server), ESLint + Prettier; API tests with Node's built-in test runner (`server/test/`, `npm test`, no extra library); `npm run backup` / `npm run restore` (`server/scripts/`) |
 
 ## 3. Folder structure
 
@@ -51,7 +51,7 @@ scanserve/
 │       │                      # health.js, menu.js, restaurant.js, uploads.js, public.js,
 │       │                      # devices.js, orders.js
 │       ├── components/        # RequireAuth.jsx (guards owner routes), Wordmark, DishPhoto
-│       ├── components/ui/     # Button, LinkButton, Card, Badge, Input, Alert, Switch, VegMark,
+│       ├── components/ui/     # Button, LinkButton, Card, Badge, Input, PasswordInput (eye button), Alert, Switch, VegMark,
 │       │                      # Sheet, PhotoPicker, QuantityStepper
 │       ├── context/           # authContext.js + AuthProvider.jsx, toastContext.js +
 │       │                      # ToastProvider.jsx (the toast), cartContext.js + CartProvider.jsx
@@ -101,22 +101,25 @@ scanserve/
 |---|---|---|
 | `/` | Landing page: what ScanServe is, how an order flows, real screens, FAQ, and links to create a café, log in or open the live demo menu (static, no API calls except the saved-login check). With a saved owner login, "Create your café" becomes "Go to your café" → `/owner/overview` | Anyone |
 | `/health` | Setup check: can the app reach the API? | Anyone |
+| `/terms`, `/privacy` | Terms of use and Privacy policy in plain language (linked from the landing footer and the sign-up form; contact by WhatsApp when `VITE_SUPPORT_WHATSAPP` is set) | Anyone |
 | `/m/:slug` | Menu + cart | Customer |
 | `/m/:slug/order/:orderId` | Order status + pay | Customer |
 | `/owner/register`, `/owner/login` | Create café / log in | Owner |
+| `/owner/forgot-password` | Forgot password: email → 6-digit code from the email + new password → logged in | Owner |
 | `/owner` | Owner area (sidebar on desktop, tabs on phones); redirects to `/owner/overview` | Owner |
 | `/owner/overview` | Dashboard: today's orders and money, unpaid and kitchen counts, live order queue, menu cards with the sold-out switch | Owner |
 | `/owner/menu` | Menu editor: add, edit, delete dishes, sold-out switch | Owner |
 | `/owner/qr` | Printable QR poster for `<site>/m/<slug>` | Owner |
-| `/owner/settings` | Café name, UPI ID, taking orders on/off | Owner |
+| `/owner/settings` | Café name, UPI ID, taking orders on/off, change password (and a link to the admin page for admins) | Owner |
+| `/owner/admin` | Admin page: every café with its plan, owner and last 30 days of orders; +30 days, +1 year, remove end date, pause / resume, reset an owner's password | ScanServe operator (`ADMIN_EMAILS`) |
 | `/owner/unpaid` | Unpaid list: ready orders not paid yet, live, with Paid UPI / Paid cash | Owner |
 | `/kitchen` | Live kitchen board | Owner / cook (logged in on the kitchen device) |
 
 ## 5. Database schema (MongoDB, Mongoose)
 
 ```js
-Restaurant  { name, slug (unique), tagline, upiId, isAcceptingOrders: true, coverPhoto, logo, createdAt }
-Staff       { restaurantId, name, email (unique), passwordHash (select: false), role: 'owner', tokenVersion: 0 }
+Restaurant  { name, slug (unique), tagline, upiId, isAcceptingOrders: true, coverPhoto, logo, planEndsAt (null = no end), isSuspended: false, blockedDevices: [{ deviceId, name, blockedAt }] (max 100), createdAt }
+Staff       { restaurantId, name, email (unique), passwordHash (select: false), role: 'owner', tokenVersion: 0, hasTemporaryPassword: false }
 MenuItem    { restaurantId, name, description, category, price (integer ₹ 1–99999), isVeg, isAvailable: true, photo, sortOrder, createdAt, updatedAt }
 Photo       { publicId, version }   // Cloudinary id in scanserve/<NODE_ENV>/<restaurantId>/<dish|cover|logo>/; URLs are built when sending
 Device      { deviceId (unique, UUID v4 made by the server), name, firstSeenAt, lastSeenAt, orderLockUntil (internal) }
@@ -127,13 +130,16 @@ Order       {
   status: 'new' | 'ready' | 'paid' | 'cancelled',
   paymentMethod: null | 'upi' | 'cash',
   paidMarkedBy: null | 'customer' | 'owner',
+  paymentCheck: null | 'pending' | 'received' | 'missing',   // owner's check of a customer-marked payment
+  paymentCheckedAt,
   createdAt, readyAt, paidAt, cancelledAt
 }
+PasswordReset { staffId (unique), codeHash (HMAC-SHA256 with JWT_SECRET), attempts, expiresAt (TTL, 10 minutes) }
 DailyCounter { restaurantId, date: 'YYYY-MM-DD', lastNumber }   // unique (restaurantId, date)
 RateLimitCounter { _id: '<limit prefix><key>', hits, expiresAt }   // daily upload limits; TTL deletes it
 ```
 
-**Indexes:** `Restaurant.slug` unique, `Staff.email` unique, `Staff.restaurantId`, `MenuItem (restaurantId, sortOrder)`, `Device.deviceId` unique, `DailyCounter (restaurantId, date)` unique, `Order (restaurantId, status)`, `Order (restaurantId, status, paidAt)` (money collected today), `Order (deviceId, createdAt)`, `RateLimitCounter.expiresAt` TTL (expire at that time).
+**Indexes:** `Restaurant.slug` unique, `Staff.email` unique, `Staff.restaurantId`, `MenuItem (restaurantId, sortOrder)`, `Device.deviceId` unique, `DailyCounter (restaurantId, date)` unique, `Order (restaurantId, status)`, `Order (restaurantId, status, paidAt)` (money collected today), `Order (restaurantId, paymentCheck)` (payments to check), `Order (deviceId, createdAt)`, `RateLimitCounter.expiresAt` TTL (expire at that time).
 
 **Order number:** `DailyCounter.findOneAndUpdate({ restaurantId, date }, { $inc: { lastNumber: 1 } }, { upsert: true, new: true })`. Business date uses the `Asia/Kolkata` time zone.
 
@@ -148,6 +154,7 @@ All responses are JSON. Errors: `{ "error": { "code": "ORDER_NOT_FOUND", "messag
 | `POST /api/auth/register` | `{ restaurantName, slug, upiId, ownerName, email, password }` | `201 { token, staff, restaurant }` | `400 VALIDATION_ERROR`, `400 INVALID_CREDENTIALS` (email taken: same message as a wrong password), `409 SLUG_TAKEN`, `429 RATE_LIMITED` |
 | `POST /api/auth/login` | `{ email, password }` | `200 { token, staff, restaurant }` | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `429 RATE_LIMITED` |
 | `GET /api/auth/me` | — (`Authorization: Bearer <token>`) | `200 { staff, restaurant }` | `401 UNAUTHORIZED` |
+| `POST /api/auth/change-password` (Settings, 2026-12-12) | `{ currentPassword, newPassword }` (owner token) | `200 { token, staff, restaurant }`: `tokenVersion` is raised, so every older login ends and the café's kitchen sockets are cut; this device keeps working with the new token | `400 VALIDATION_ERROR`, `400 WRONG_PASSWORD` (`fields.currentPassword`), `401`, `429 RATE_LIMITED` (5 wrong attempts per owner per 15 minutes; form errors do not count) |
 
 `staff` = `{ id, name, email, role }`; `restaurant` = `{ id, name, slug, upiId, isAcceptingOrders }`. Password hashes and `tokenVersion` never leave the server. Rate limits on these routes: 5 failed attempts per IP + email and 30 failed attempts per IP per 15 minutes (login and register together), and 5 successful sign-ups per IP per hour.
 
@@ -192,7 +199,16 @@ Paying is allowed only from `ready` (`new → ready → paid`; a paid order cann
 
 | Endpoint | Auth | Body | Success | Errors |
 |---|---|---|---|---|
-| `GET /api/orders/summary` | Owner | — | `200 { businessDate, today: { orders, cancelled, paidAmount, cashAmount, upiAmount }, open: { newCount, readyCount, unpaidAmount } }` | `401` |
+| `GET /api/orders/summary` | Owner | — | `200 { businessDate, today: { orders, cancelled, paidAmount, cashAmount, upiAmount }, open: { newCount, readyCount, unpaidAmount, toCheckCount, toCheckAmount, missingCount, missingAmount } }` | `401` |
+
+**Payment checks (moved up from Phase 3, 2026-12-12).** Pay after eating is trust-based, so a payment the customer marks on their phone (`POST /api/public/orders/:id/paid`) is saved with `paymentCheck: 'pending'`; one the owner marks (`mark-paid`) is `'received'`. The Unpaid page lists pending ones under "Check these payments" (Received / Not received) and missing ones under "Money not received" (Paid now). The order stays `paid` throughout, so the status rules in `Rules.md` section 5 are unchanged and the kitchen is never affected.
+
+| Endpoint | Auth | Body | Success | Errors |
+|---|---|---|---|---|
+| `GET /api/orders?status=paid&check=pending,missing&order=newest` | Owner | — (`check` is a comma list of `pending`, `missing`) | `200 { orders, count, amount, hasMore }` like the other lists; kitchen `order` now also has `paymentMethod`, `paymentCheck`, `paidAt` | `400`, `401` |
+| `PATCH /api/orders/:id/payment-check` | Owner | `{ result: 'received' \| 'missing' }` | `200 { order }`; allowed: `pending → received`, `pending → missing`, `missing → received`; repeating is harmless; emits `order:checked` | `400`, `401`, `404 ORDER_NOT_FOUND` (also another café's order), `409 INVALID_PAYMENT_CHECK` |
+
+"Collected today" leaves out payments checked as missing; `open.toCheck*` and `open.missing*` cover every day. The Unpaid badge counts ready orders plus payments to check.
 
 `today` covers the current business day (`Asia/Kolkata`) at the token's café: `orders` and `cancelled` count orders placed today (`businessDate`, cancelled ones left out of `orders`); the amounts add up orders **paid** today (`paidAt` within the day, whatever day they were placed, so cash taken today for yesterday's unpaid order is in today's total), split by method. `open` covers every unpaid open order whatever its day: `newCount` is the kitchen's queue, `readyCount` and `unpaidAmount` are the unpaid list. It runs three aggregations in parallel; the `restaurantId` is cast to an `ObjectId` by hand because Mongoose does not cast aggregation pipelines, and `businessDayRange()` in `counter.service.js` turns the business day into a UTC range. The owner layout loads it on mount, on every socket (re)connect and 1 s after the last of a burst of `order:*` events (one request per burst, because the API limit is per IP), and shows `newCount` / `readyCount` as live badges on Kitchen and Unpaid. If a load fails, the Overview says so with Try again (the last numbers stay). The Overview page also loads the open queue with `GET /api/orders?status=new,ready` (cooking orders shown first; a failed reload keeps the cards).
 
@@ -232,9 +248,23 @@ Each signature is for exactly one photo. It covers `allowed_formats=jpg,jpeg,png
 | GET | `/api/orders?status=ready&order=newest` | Owner | Unpaid list: ready orders not paid yet (any day, newest first) |
 | GET | `/api/orders/summary` | Owner | Dashboard numbers: today's orders and money, open counts |
 | PATCH | `/api/orders/:id/ready` | Owner | The one kitchen tap |
-| PATCH | `/api/orders/:id/cancel` | Owner | Cancel |
+| PATCH | `/api/orders/:id/cancel` | Owner | Cancel; body `{ blockPhone: true }` (optional) also blocks the phone that placed it |
+| GET | `/api/restaurant/setup` | Owner | First-day checklist: `{ dishCount, hasOrders }` |
+| GET | `/api/restaurant/blocked-phones` | Owner | `{ phones: [{ id, name, blockedAt }] }`, newest first (the device ID itself never leaves the server) |
+| DELETE | `/api/restaurant/blocked-phones/:id` | Owner | Unblock a phone (`204`; `404 BLOCKED_PHONE_NOT_FOUND`) |
 | PATCH | `/api/orders/:id/mark-paid` | Owner | Owner marks paid (`upi` / `cash`) |
+| PATCH | `/api/orders/:id/payment-check` | Owner | Owner checks a customer-marked payment: `received` / `missing` |
 | POST | `/api/auth/logout-all` | Owner | Log out everywhere: raises `tokenVersion`, cuts the café's kitchen sockets |
+| POST | `/api/auth/change-password` | Owner | Change password: new hash, raises `tokenVersion`, returns a new token for this device |
+| POST | `/api/auth/forgot-password` | — | `{ email }` → always `202 { ok: true }` (answered before any lookup); emails a 6-digit code if the account exists; `503 EMAIL_NOT_CONFIGURED` without Brevo; `429` after 3 codes an hour per email (kept in MongoDB) or 10 an hour per network |
+| POST | `/api/auth/reset-password` | — | `{ email, code, newPassword }` → `200 { token, staff, restaurant }`; `400 INVALID_CODE` for any wrong, expired, used or unknown case; wrong tries count like wrong login passwords |
+| GET | `/api/admin/cafes` | Admin | Every café (newest first, max 500) with plan, owner and orders in the last 30 days |
+| PATCH | `/api/admin/cafes/:id` | Admin | `{ addDays }` (1–400, from the current end or today), `{ hasNoEndDate: true }` or `{ isSuspended }` |
+| POST | `/api/admin/cafes/:id/reset-password` | Admin | `{ adminPassword }` → `{ email, temporaryPassword }` once (`Cache-Control: no-store`); raises the owner's `tokenVersion` |
+
+**First-day checklist and blocked phones (2026-12-12).** The Overview shows "Get your café ready" (dishes, cover or logo, QR poster, kitchen screen, a test order) until every step is done or the owner hides it; the QR and kitchen steps are remembered in the browser (`lib/setupStorage.js`), the rest come from `GET /api/restaurant/setup`. For fake or prank orders, the kitchen Cancel sheet has "Cancel and block this phone": that device gets `403 DEVICE_BLOCKED` ("Please order at the counter") when it orders at this café, and Settings lists blocked phones with Unblock. A phone that clears its browser data gets a new device ID, so blocking stops casual pranks, not a determined attacker; "Taking orders" off is the backstop.
+
+**Plans and the admin page (2026-12-12).** Every new café gets a 30-day free trial (`planEndsAt`); cafés from before have no end date. A café takes orders only when the owner's switch is on **and** the plan is active (not `isSuspended`, and `planEndsAt` empty or in the future). Otherwise the customer menu shows the usual "not taking orders" (the public `isAcceptingOrders` is the combined value, with no plan details), `POST /api/public/:slug/orders` answers `409 NOT_ACCEPTING_ORDERS`, and the owner keeps every page and all data. The owner's `restaurant` adds `plan: { endsAt, isSuspended, isActive }` (its `isAcceptingOrders` stays the owner's own switch), and the owner area shows a banner from 7 days before the end, with a WhatsApp renew link when `VITE_SUPPORT_WHATSAPP` is set. `staff` adds `isAdmin` and `hasTemporaryPassword`. Admin routes need the owner token **and** an email in `ADMIN_EMAILS`; anyone else gets `404 NOT_FOUND`. A password reset needs the admin's own password again (5 wrong attempts per 15 minutes, shared with Change password), so a stolen admin token alone cannot take over other cafés; the owner then logs in with the temporary password and is asked to choose their own.
 | POST | `/api/devices` | — | Create or confirm a device ID |
 | GET | `/api/public/:slug/menu` | — | Restaurant info + all dishes (sold-out ones flagged) |
 | POST | `/api/public/:slug/orders` | Device | Place order: `{ customerName, items: [{ menuItemId, qty }] }` |
@@ -259,6 +289,7 @@ Each signature is for exactly one photo. It covers `allowed_formats=jpg,jpeg,png
 | `order:ready` | kitchen room + device room | `{ orderId, orderNumber }` |
 | `order:cancelled` | kitchen room + device room | `{ orderId }` |
 | `order:paid` | kitchen room + device room | `{ orderId, paymentMethod, paidMarkedBy }` |
+| `order:checked` | kitchen room | `{ orderId, paymentCheck }` (owner checked a payment) |
 | `menu:updated` | (Phase 2+) | — |
 
 The server assigns rooms from the verified JWT or device ID; clients cannot pick a room. Clients never change data over sockets. On reconnect, clients refetch their data over REST; sockets only notify.
@@ -274,6 +305,7 @@ The server assigns rooms from the verified JWT or device ID; clients cannot pick
 | Web Speech API (`speechSynthesis`) | Voice in the kitchen (built into browsers) | 2 |
 | Cloudinary | Dish photos, café cover and logo (free plan; browser uploads straight to Cloudinary with a signature from our API) | 1 (moved up from 3) |
 | Web Push (`web-push`) | "Food is ready" notifications | 4 |
+| Brevo (transactional email API, HTTPS, called with `fetch`) | Forgot password codes (free plan: 300 emails a day; Render's free plan blocks SMTP ports, HTTPS is allowed; without an own domain Brevo sends from a brevosend.com address) | 2026-12-13 |
 
 No payment gateway. Money goes straight from the customer's UPI app to the café's UPI ID.
 
@@ -290,10 +322,14 @@ TZ_BUSINESS=Asia/Kolkata
 CLOUDINARY_CLOUD_NAME=   # optional, all three or none: photo upload is off without them
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
+ADMIN_EMAILS=            # optional: comma list of owner login emails that may open the admin page
+BREVO_API_KEY=           # optional, with MAIL_FROM_EMAIL: Forgot password codes by email (Brevo HTTPS API)
+MAIL_FROM_EMAIL=         # a sender verified in Brevo; MAIL_FROM_NAME defaults to ScanServe
 
 # client/.env
 VITE_API_URL=http://localhost:5000
 VITE_DEMO_MENU_URL=https://scanserve-cafe.netlify.app/m/tiffin-table   # optional: landing page demo link; empty = /m/tiffin-table on the same site
+VITE_SUPPORT_WHATSAPP=   # optional, public: operator's WhatsApp number, digits with country code; empty hides the WhatsApp buttons
 ```
 
 **Production:** the server variables are set in the Render dashboard (`NODE_ENV=production`, `CLIENT_ORIGIN` = the Netlify URL, `MONGODB_URI` for the `scanserve-prod` user and the `scanserve_prod` database, its own `JWT_SECRET`). `VITE_API_URL` for the live site is in `netlify.toml` (public value). Atlas allows only the home IP and Render's Singapore outbound ranges.

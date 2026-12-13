@@ -81,9 +81,10 @@ export default function AuthProvider({ children }) {
     [],
   );
 
+  // startSession is also used after a password change, which answers with a new token.
   const value = useMemo(
-    () => ({ ...session, login, register, logout, retry, withAuth, setRestaurant }),
-    [session, login, register, logout, retry, withAuth, setRestaurant],
+    () => ({ ...session, login, register, logout, retry, withAuth, setRestaurant, startSession }),
+    [session, login, register, logout, retry, withAuth, setRestaurant, startSession],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

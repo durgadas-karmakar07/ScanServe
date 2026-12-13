@@ -9,6 +9,7 @@ import { useAuth } from '../../hooks/useAuth.js';
 import { useSocket } from '../../hooks/useSocket.js';
 import { useToast } from '../../hooks/useToast.js';
 import { useWakeLock } from '../../hooks/useWakeLock.js';
+import { markSetup } from '../../lib/setupStorage.js';
 import {
   enableSound,
   isSoundAvailable,
@@ -62,7 +63,9 @@ export default function KitchenPage() {
 
   useEffect(() => {
     document.title = `Kitchen · ${restaurant.name}`;
-  }, [restaurant.name]);
+    // First-day checklist: the owner has opened the kitchen screen.
+    markSetup(restaurant.id, { kitchen: true });
+  }, [restaurant.name, restaurant.id]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
@@ -170,15 +173,19 @@ export default function KitchenPage() {
     setCancelTarget(order);
   };
 
-  const confirmCancel = async () => {
+  const confirmCancel = async ({ blockPhone = false } = {}) => {
     const order = cancelTarget;
     setIsCancelling(true);
     setCancelError('');
     try {
-      await withAuth(cancelOrder, order.id);
+      await withAuth(cancelOrder, order.id, { blockPhone });
       focusIndexAfterRemoval.current = board.orders.findIndex((item) => item.id === order.id);
       removeOrder(order.id);
-      showToast(`Order #${order.orderNumber} cancelled`);
+      showToast(
+        blockPhone
+          ? `Order #${order.orderNumber} cancelled and the phone blocked`
+          : `Order #${order.orderNumber} cancelled`,
+      );
     } catch (err) {
       // Shown inside the sheet: a toast behind an open sheet is hidden from screen readers.
       setCancelError(err.message);
@@ -351,6 +358,14 @@ export default function KitchenPage() {
             onClick={() => !isCancelling && confirmCancel()}
           >
             {isCancelling ? 'Cancelling…' : 'Yes, cancel order'}
+          </Button>
+          {/* For fake or prank orders: this phone can no longer order here (Settings can unblock). */}
+          <Button
+            variant="secondary"
+            aria-disabled={isCancelling || undefined}
+            onClick={() => !isCancelling && confirmCancel({ blockPhone: true })}
+          >
+            Cancel and block this phone
           </Button>
         </Sheet>
       )}

@@ -12,7 +12,10 @@ import Switch from '../../components/ui/Switch.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError.js';
 import { useToast } from '../../hooks/useToast.js';
+import { supportWhatsAppLink } from '../../lib/support.js';
+import BlockedPhonesCard from './BlockedPhonesCard.jsx';
 import BrandingCard from './BrandingCard.jsx';
+import ChangePasswordCard from './ChangePasswordCard.jsx';
 
 const toForm = (restaurant) => ({
   name: restaurant.name,
@@ -49,6 +52,7 @@ export default function SettingsPage() {
 
   const isChanged = Object.entries(form).some(([key, value]) => value !== (restaurant[key] ?? ''));
   const menuLink = `${window.location.host}/m/${restaurant.slug}`;
+  const helpLink = supportWhatsAppLink(`Hi, I need help with ScanServe for my café: ${menuLink}`);
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -199,7 +203,17 @@ export default function SettingsPage() {
               <LogOut size={24} aria-hidden="true" />
               Log out everywhere
             </Button>
+            {/* Phones have no sidebar, so the admin page is reached from here. */}
+            {staff.isAdmin && <LinkButton to="/owner/admin">Open the admin page</LinkButton>}
+            {helpLink && (
+              <LinkButton href={helpLink} isExternal>
+                Help on WhatsApp
+              </LinkButton>
+            )}
           </Card>
+
+          <ChangePasswordCard />
+          <BlockedPhonesCard />
         </div>
       </div>
 

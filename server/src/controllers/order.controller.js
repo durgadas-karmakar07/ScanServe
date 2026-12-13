@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
 import { OPEN_ORDER_STATUSES, Order } from '../models/Order.js';
 import { Restaurant } from '../models/Restaurant.js';
-import { businessDate, businessDayRange } from '../services/counter.service.js';
-import { changeOrderStatus, placeOrder } from '../services/order.service.js';
+import { changeOrderStatus, checkPayment, placeOrder } from '../services/order.service.js';
+import { blockDevice } from '../services/restaurant.service.js';
 import { AppError } from '../utils/AppError.js';
 
 // The café details the order status page shows, including the UPI ID the customer pays to
@@ -66,7 +66,12 @@ export async function markMyOrderPaid(req, res) {
     orderId: req.valid.params.id,
     status: 'paid',
     scope: { deviceId: req.device.deviceId },
-    changes: { paymentMethod: req.valid.body.method, paidMarkedBy: 'customer' },
+    // The owner checks it later in their UPI app or cash drawer ("Check these payments").
+    changes: {
+      paymentMethod: req.valid.body.method,
+      paidMarkedBy: 'customer',
+      paymentCheck: 'pending',
+    },
   });
   const restaurant = await Restaurant.findById(order.restaurantId);
   res.json({ order: order.toCustomer(), restaurant: restaurantForOrder(restaurant) });
@@ -79,10 +84,15 @@ export async function markMyOrderPaid(req, res) {
 const LIST_LIMIT = 200;
 
 // GET /api/orders?status=new — the kitchen board (oldest first);
-// ?status=ready&order=newest — the unpaid list (newest first).
+// ?status=ready&order=newest — the unpaid list (newest first);
+// ?status=paid&check=pending,missing&order=newest — payments the owner still has to check.
 export async function getKitchenOrders(req, res) {
-  const { status, order } = req.valid.query;
-  const filter = { restaurantId: req.auth.restaurantId, status: mongoose.trusted({ $in: status }) };
+  const { status, order, check } = req.valid.query;
+  const filter = {
+    restaurantId: req.auth.restaurantId,
+    status: mongoose.trusted({ $in: status }),
+    ...(check ? { paymentCheck: mongoose.trusted({ $in: check }) } : {}),
+  };
   const [orders, count, totals] = await Promise.all([
     Order.find(filter)
       .sort({ createdAt: order === 'newest' ? -1 : 1 })
@@ -95,6 +105,7 @@ export async function getKitchenOrders(req, res) {
         $match: {
           restaurantId: new mongoose.Types.ObjectId(req.auth.restaurantId),
           status: { $in: status },
+          ...(check ? { paymentCheck: { $in: check } } : {}),
         },
       },
       { $group: { _id: null, amount: { $sum: '$total' } } },
@@ -125,72 +136,35 @@ export async function markOrderReady(req, res) {
 
 // PATCH /api/orders/:id/cancel — the café cannot make an order (asked to confirm first). Only
 // for orders not made yet: a Cancel from a stale screen cannot undo a Ready (food served).
+// { blockPhone: true } also blocks the phone that placed it (fake or prank orders).
 export async function cancelOrder(req, res) {
   const order = await changeForCafe(req, 'cancelled', { onlyFrom: ['new'] });
+  if (req.valid.body.blockPhone) {
+    await blockDevice(req.auth.restaurantId, order.deviceId, order.customerName);
+  }
   res.json({ order: order.toKitchen() });
 }
 
 // PATCH /api/orders/:id/mark-paid — the owner marks a ready order paid (UPI or cash).
 export async function markOrderPaid(req, res) {
   const order = await changeForCafe(req, 'paid', {
-    changes: { paymentMethod: req.valid.body.method, paidMarkedBy: 'owner' },
+    // The owner has the money in hand, so there is nothing left to check.
+    changes: {
+      paymentMethod: req.valid.body.method,
+      paidMarkedBy: 'owner',
+      paymentCheck: 'received',
+    },
   });
   res.json({ order: order.toKitchen() });
 }
 
-// GET /api/orders/summary — the numbers on the owner's dashboard. "Today" is the café's
-// business day (Asia/Kolkata), the same day that order numbers use. Orders today count orders
-// placed today; money collected today counts orders PAID today (by paidAt), so cash taken today
-// for yesterday's unpaid order is in today's total. Open counts (waiting in the kitchen, ready
-// but unpaid) cover every day.
-export async function getOrderSummary(req, res) {
-  // Aggregation pipelines are not cast by Mongoose, so the id is cast by hand.
-  const restaurantId = new mongoose.Types.ObjectId(req.auth.restaurantId);
-  const today = businessDate();
-  const { start, end } = businessDayRange(today);
-  const [[placed], paidByMethod, [open]] = await Promise.all([
-    Order.aggregate([
-      { $match: { restaurantId, businessDate: today } },
-      {
-        $group: {
-          _id: null,
-          orders: { $sum: { $cond: [{ $ne: ['$status', 'cancelled'] }, 1, 0] } },
-          cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
-        },
-      },
-    ]),
-    Order.aggregate([
-      { $match: { restaurantId, status: 'paid', paidAt: { $gte: start, $lt: end } } },
-      { $group: { _id: '$paymentMethod', amount: { $sum: '$total' } } },
-    ]),
-    Order.aggregate([
-      { $match: { restaurantId, status: { $in: ['new', 'ready'] } } },
-      {
-        $group: {
-          _id: null,
-          newCount: { $sum: { $cond: [{ $eq: ['$status', 'new'] }, 1, 0] } },
-          readyCount: { $sum: { $cond: [{ $eq: ['$status', 'ready'] }, 1, 0] } },
-          unpaidAmount: { $sum: { $cond: [{ $eq: ['$status', 'ready'] }, '$total', 0] } },
-        },
-      },
-    ]),
-  ]);
-  const paidWith = (method) => paidByMethod.find((row) => row._id === method)?.amount ?? 0;
-  const cashAmount = paidWith('cash');
-  const upiAmount = paidWith('upi');
-  res.json({
-    businessDate: today,
-    today: {
-      orders: placed?.orders ?? 0,
-      cancelled: placed?.cancelled ?? 0,
-      paidAmount: cashAmount + upiAmount,
-      cashAmount,
-      upiAmount,
-    },
-    open: {
-      newCount: open?.newCount ?? 0,
-      readyCount: open?.readyCount ?? 0,
-      unpaidAmount: open?.unpaidAmount ?? 0,
-    },
+// PATCH /api/orders/:id/payment-check — the owner checked a payment the customer marked:
+// { result: 'received' } or { result: 'missing' } ("Not received").
+export async function checkOrderPayment(req, res) {
+  const order = await checkPayment({
+    orderId: req.valid.params.id,
+    restaurantId: req.auth.restaurantId,
+    result: req.valid.body.result,
   });
+  res.json({ order: order.toKitchen() });
 }

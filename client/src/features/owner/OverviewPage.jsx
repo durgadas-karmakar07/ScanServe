@@ -4,6 +4,7 @@ import { Link, useOutletContext } from 'react-router';
 import { useAuth } from '../../hooks/useAuth.js';
 import MenuSection from './overview/MenuSection.jsx';
 import OrderQueue from './overview/OrderQueue.jsx';
+import SetupChecklist from './overview/SetupChecklist.jsx';
 import TodayStats from './overview/TodayStats.jsx';
 
 const CLOCK_TICK_MS = 30_000;
@@ -69,6 +70,7 @@ export default function OverviewPage() {
         </div>
       </div>
 
+      <SetupChecklist />
       <TodayStats summary={summary} error={summaryError} onRetry={refreshSummary} />
       <OrderQueue liveTick={liveTick} now={now} />
       <MenuSection />

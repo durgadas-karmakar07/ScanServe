@@ -61,7 +61,13 @@ export default function TodayStats({ summary, error, onRetry }) {
           value={open ? formatRupees(open.unpaidAmount) : '…'}
           hint={
             open
-              ? `${open.readyCount} ${open.readyCount === 1 ? 'order' : 'orders'} to collect`
+              ? [
+                  `${open.readyCount} ${open.readyCount === 1 ? 'order' : 'orders'} to collect`,
+                  open.toCheckCount ? `${open.toCheckCount} to check` : '',
+                  open.missingCount ? `${formatRupees(open.missingAmount)} not received` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
               : null
           }
           to="/owner/unpaid"

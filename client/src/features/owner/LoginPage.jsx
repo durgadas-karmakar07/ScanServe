@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation } from 'react-router';
 import Alert from '../../components/ui/Alert.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Input from '../../components/ui/Input.jsx';
+import PasswordInput from '../../components/ui/PasswordInput.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError.js';
 import AuthLayout, { AUTH_LINK_CLASS } from './AuthLayout.jsx';
@@ -69,10 +70,9 @@ export default function LoginPage() {
           onChange={updateField}
           error={fieldErrors.email}
         />
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           label="Password"
           autoComplete="current-password"
           required
@@ -88,6 +88,14 @@ export default function LoginPage() {
           )}
           {isSubmitting ? 'Logging in…' : 'Log in'}
         </Button>
+        {/* The typed email goes along, so the owner does not type it twice. */}
+        <Link
+          to="/owner/forgot-password"
+          state={{ email: form.email }}
+          className={`${AUTH_LINK_CLASS} self-start`}
+        >
+          Forgot password?
+        </Link>
       </form>
     </AuthLayout>
   );

@@ -54,7 +54,15 @@ export async function placeOrder({ slug, deviceId, customerName, lines, checkout
   if (!restaurant) {
     throw new AppError(404, 'RESTAURANT_NOT_FOUND', 'This café was not found. Check the QR code.');
   }
-  if (!restaurant.isAcceptingOrders) {
+  if (restaurant.isDeviceBlocked(deviceId)) {
+    throw new AppError(
+      403,
+      'DEVICE_BLOCKED',
+      'This café is not taking orders from this phone. Please order at the counter.',
+    );
+  }
+  // Paused by the owner, or the café's ScanServe plan ended: customers see the same message.
+  if (!restaurant.canTakeOrders()) {
     throw new AppError(409, 'NOT_ACCEPTING_ORDERS', 'This café is not taking orders right now.');
   }
 
@@ -194,5 +202,37 @@ export async function changeOrderStatus({ orderId, status, scope, changes = {}, 
     409,
     'INVALID_STATUS_CHANGE',
     `Order #${current.orderNumber} ${REFUSED_BECAUSE[current.status]}.`,
+  );
+}
+
+// The owner's check of a payment the customer marked on their phone. Pending can become
+// received or missing ("Not received"); missing can become received when the customer pays
+// after all. The order stays paid either way (Rules.md section 5 keeps the status rules), so a
+// payment check never touches the kitchen. Repeating the same check is harmless.
+const CHECK_ALLOWED_FROM = { received: ['pending', 'missing'], missing: ['pending'] };
+
+export async function checkPayment({ orderId, restaurantId, result }) {
+  const order = await Order.findOneAndUpdate(
+    {
+      _id: orderId,
+      restaurantId,
+      status: 'paid',
+      paymentCheck: trusted({ $in: CHECK_ALLOWED_FROM[result] }),
+    },
+    { $set: { paymentCheck: result, paymentCheckedAt: new Date() } },
+    { returnDocument: 'after' },
+  );
+  if (order) {
+    emitToKitchen(restaurantId, 'order:checked', { orderId: order.id, paymentCheck: result });
+    return order;
+  }
+
+  const current = await Order.findOne({ _id: orderId, restaurantId });
+  if (!current) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found.');
+  if (current.paymentCheck === result) return current;
+  throw new AppError(
+    409,
+    'INVALID_PAYMENT_CHECK',
+    `Order #${current.orderNumber} has no payment waiting to be checked.`,
   );
 }

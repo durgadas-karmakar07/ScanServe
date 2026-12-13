@@ -3,9 +3,11 @@ import {
   ExternalLink,
   LayoutDashboard,
   LogOut,
+  MessageCircle,
   QrCode,
   ReceiptIndianRupee,
   Settings,
+  ShieldCheck,
   UtensilsCrossed,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,6 +16,8 @@ import { getOrderSummary } from '../../api/orders.js';
 import Wordmark from '../../components/Wordmark.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useSocket } from '../../hooks/useSocket.js';
+import { supportWhatsAppLink } from '../../lib/support.js';
+import PlanBanner from './PlanBanner.jsx';
 
 // Order events often come in bursts (a Ready, then a Paid); wait this long after the last one
 // before loading the numbers again, so a burst costs one request (the API limit is per IP).
@@ -22,11 +26,19 @@ const REFRESH_DELAY_MS = 1_000;
 // What a count badge means, for screen readers (the badge itself only shows the number).
 const BADGE_TEXT = {
   newCount: (count) => `${count} ${count === 1 ? 'order' : 'orders'} waiting`,
-  readyCount: (count) => `${count} ${count === 1 ? 'order' : 'orders'} to collect`,
+  collectCount: (count) => `${count} ${count === 1 ? 'order' : 'orders'} to collect or check`,
+};
+
+// Counts worked out from the summary. Unpaid also counts payments to check, because both
+// mean money the owner has not confirmed yet.
+const COUNTS = {
+  newCount: (open) => open.newCount,
+  collectCount: (open) => open.readyCount + (open.toCheckCount ?? 0),
 };
 
 // isTab: also shown in the phone's bottom tabs (QR poster is reached from Overview and Settings
-// there, so five tabs fit). badge: which live count to show next to it.
+// there, so five tabs fit). badge: which live count to show next to it. isAdminOnly: only for the
+// ScanServe operator (the server decides who that is; phones reach it from Settings).
 const NAV = [
   { to: '/owner/overview', label: 'Overview', Icon: LayoutDashboard, isTab: true },
   { to: '/kitchen', label: 'Kitchen', Icon: ChefHat, isTab: true, badge: 'newCount' },
@@ -35,11 +47,12 @@ const NAV = [
     label: 'Unpaid',
     Icon: ReceiptIndianRupee,
     isTab: true,
-    badge: 'readyCount',
+    badge: 'collectCount',
   },
   { to: '/owner/menu', label: 'Menu', Icon: UtensilsCrossed, isTab: true },
   { to: '/owner/qr', label: 'QR poster', Icon: QrCode, isTab: false },
   { to: '/owner/settings', label: 'Settings', Icon: Settings, isTab: true },
+  { to: '/owner/admin', label: 'Admin', Icon: ShieldCheck, isTab: false, isAdminOnly: true },
 ];
 
 function CafeMark({ restaurant, className }) {
@@ -67,7 +80,7 @@ function CafeMark({ restaurant, className }) {
 // counts in the menu (orders waiting in the kitchen, ready but unpaid) and passes them, with a
 // tick that changes on every live event, to the page inside (Outlet context).
 export default function OwnerLayout() {
-  const { restaurant, logout, token, withAuth } = useAuth();
+  const { restaurant, staff, logout, token, withAuth } = useAuth();
   // The last numbers stay on screen when a refresh fails; the error is shown next to them.
   const [summary, setSummary] = useState({ data: null, error: null });
   const [liveTick, setLiveTick] = useState(0);
@@ -88,6 +101,7 @@ export default function OwnerLayout() {
     'order:ready': refreshSoon,
     'order:paid': refreshSoon,
     'order:cancelled': refreshSoon,
+    'order:checked': refreshSoon,
   });
 
   useEffect(() => {
@@ -104,8 +118,11 @@ export default function OwnerLayout() {
     return () => controller.abort();
   }, [withAuth, liveTick]);
 
-  const countFor = (key) => (key && summary.data ? summary.data.open[key] : 0);
+  const countFor = (key) => (key && summary.data ? COUNTS[key](summary.data.open) : 0);
   const menuLink = `/m/${restaurant.slug}`;
+  const helpLink = supportWhatsAppLink(
+    `Hi, I need help with ScanServe for my café ${restaurant.name} (${window.location.host}${menuLink}).`,
+  );
 
   return (
     <div className="min-h-dvh lg:flex">
@@ -114,41 +131,43 @@ export default function OwnerLayout() {
         <p className="mt-9 mb-2 px-3 text-eyebrow font-semibold text-white/55 uppercase">Manage</p>
         <nav aria-label="Owner sections">
           <ul className="flex flex-col gap-1">
-            {NAV.map(({ to, label, Icon, badge }) => {
-              const count = countFor(badge);
-              return (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    className={({ isActive }) =>
-                      `flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        <Icon
-                          size={22}
-                          aria-hidden="true"
-                          className={isActive ? 'text-accent-on-night' : undefined}
-                        />
-                        <span className="flex-1">{label}</span>
-                        {count > 0 && (
-                          <>
-                            <span
-                              aria-hidden="true"
-                              className="min-w-7 rounded-full bg-accent px-2 text-center text-sm leading-6 text-white tabular-nums"
-                            >
-                              {count}
-                            </span>
-                            <span className="sr-only">, {BADGE_TEXT[badge](count)}</span>
-                          </>
-                        )}
-                      </>
-                    )}
-                  </NavLink>
-                </li>
-              );
-            })}
+            {NAV.filter((item) => !item.isAdminOnly || staff.isAdmin).map(
+              ({ to, label, Icon, badge }) => {
+                const count = countFor(badge);
+                return (
+                  <li key={to}>
+                    <NavLink
+                      to={to}
+                      className={({ isActive }) =>
+                        `flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          <Icon
+                            size={22}
+                            aria-hidden="true"
+                            className={isActive ? 'text-accent-on-night' : undefined}
+                          />
+                          <span className="flex-1">{label}</span>
+                          {count > 0 && (
+                            <>
+                              <span
+                                aria-hidden="true"
+                                className="min-w-7 rounded-full bg-accent px-2 text-center text-sm leading-6 text-white tabular-nums"
+                              >
+                                {count}
+                              </span>
+                              <span className="sr-only">, {BADGE_TEXT[badge](count)}</span>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                );
+              },
+            )}
           </ul>
         </nav>
 
@@ -166,6 +185,17 @@ export default function OwnerLayout() {
             <ExternalLink size={18} aria-hidden="true" />
             Customer menu
           </a>
+          {helpLink && (
+            <a
+              href={helpLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full text-base font-semibold text-white/85 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <MessageCircle size={18} aria-hidden="true" />
+              Help on WhatsApp
+            </a>
+          )}
           <button
             type="button"
             onClick={logout}
@@ -194,6 +224,7 @@ export default function OwnerLayout() {
         </header>
 
         <main className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pt-5 pb-28 lg:px-10 lg:py-8 print:max-w-none print:p-0">
+          <PlanBanner />
           <Outlet
             context={{
               summary: summary.data,

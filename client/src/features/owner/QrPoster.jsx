@@ -6,6 +6,7 @@ import Button from '../../components/ui/Button.jsx';
 import Card from '../../components/ui/Card.jsx';
 import LinkButton from '../../components/ui/LinkButton.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
+import { markSetup } from '../../lib/setupStorage.js';
 
 const STEPS = [
   'Scan with your phone camera',
@@ -25,6 +26,9 @@ export default function QrPoster() {
   const { restaurant } = useAuth();
   const menuUrl = `${window.location.origin}/m/${restaurant.slug}`;
   const [qr, setQr] = useState({ status: 'loading', dataUrl: '' });
+
+  // First-day checklist: the owner has seen the poster.
+  useEffect(() => markSetup(restaurant.id, { qr: true }), [restaurant.id]);
 
   useEffect(() => {
     let isCurrent = true;

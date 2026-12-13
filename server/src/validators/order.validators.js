@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ORDER_STATUSES } from '../models/Order.js';
+import { OPEN_PAYMENT_CHECKS, ORDER_STATUSES } from '../models/Order.js';
 import { nameSchema, objectId } from './common.js';
 
 // Rules.md section 5: at most 20 of one dish and 30 different dishes per order.
@@ -52,6 +52,20 @@ export const kitchenOrdersQuerySchema = z
       .default(['new']),
     // The kitchen works oldest first; the unpaid list shows the newest first.
     order: z.enum(['oldest', 'newest']).default('oldest'),
+    // Payments the owner still has to look at: ?check=pending,missing (with status=paid).
+    check: z
+      .string()
+      .max(40)
+      .transform((value) => value.split(',').map((part) => part.trim()))
+      .pipe(z.array(z.enum(OPEN_PAYMENT_CHECKS)).min(1).max(OPEN_PAYMENT_CHECKS.length))
+      .optional(),
+  })
+  .strict();
+
+// The owner's check of a payment the customer marked: received, or not received ('missing').
+export const paymentCheckSchema = z
+  .object({
+    result: z.enum(['received', 'missing'], { error: 'Choose received or not received' }),
   })
   .strict();
 
@@ -61,3 +75,7 @@ export const payOrderSchema = z
     method: z.enum(['upi', 'cash'], { error: 'Choose UPI or cash' }),
   })
   .strict();
+
+// Kitchen Cancel: { blockPhone: true } also blocks the phone that placed the order. The body is
+// optional; an empty Cancel just cancels.
+export const cancelOrderSchema = z.object({ blockPhone: z.boolean().optional() }).strict();

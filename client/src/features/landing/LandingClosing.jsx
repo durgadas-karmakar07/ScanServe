@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import Wordmark from '../../components/Wordmark.jsx';
 import CtaButtons from './CtaButtons.jsx';
+import { supportWhatsAppLink } from '../../lib/support.js';
 import { DEMO_MENU_URL } from './content.js';
 import NightBackdrop from './NightBackdrop.jsx';
 import { useOwnerEntry } from './useOwnerEntry.js';
@@ -11,12 +12,18 @@ const FOOTER_LINK_CLASS =
 // The last invitation on a night band, then the footer on the same dark background.
 export default function LandingClosing() {
   const entry = useOwnerEntry();
+  const contactLink = supportWhatsAppLink(
+    'Hi, I would like to know more about ScanServe for my café.',
+  );
   // `href` for the demo, because it can be on another site; `to` moves within the app. A
   // logged-in owner does not need "Owner log in".
   const footerLinks = [
     { to: entry.to, label: entry.label },
     { href: DEMO_MENU_URL, label: 'Live demo' },
     ...(entry.isOwner ? [] : [{ to: '/owner/login', label: 'Owner log in' }]),
+    ...(contactLink ? [{ href: contactLink, label: 'Contact us', isExternal: true }] : []),
+    { to: '/terms', label: 'Terms' },
+    { to: '/privacy', label: 'Privacy' },
   ];
 
   return (
@@ -45,10 +52,14 @@ export default function LandingClosing() {
           </div>
           <nav aria-label="Footer">
             <ul className="flex flex-wrap gap-x-2">
-              {footerLinks.map(({ to, href, label }) => (
+              {footerLinks.map(({ to, href, label, isExternal }) => (
                 <li key={label}>
                   {href ? (
-                    <a href={href} className={FOOTER_LINK_CLASS}>
+                    <a
+                      href={href}
+                      className={FOOTER_LINK_CLASS}
+                      {...(isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    >
                       {label}
                     </a>
                   ) : (

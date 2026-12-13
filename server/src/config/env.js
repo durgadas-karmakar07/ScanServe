@@ -39,9 +39,30 @@ const envSchema = z.object({
     .regex(/^\d{6,20}$/, 'must be the numeric API key')
     .optional(),
   CLOUDINARY_API_SECRET: z.string().min(10, 'looks too short').optional(),
+  // Owner accounts that may open the admin page (all cafés, plans, password resets), as a comma
+  // list of their login emails. Empty: nobody is admin.
+  ADMIN_EMAILS: z
+    .string()
+    .transform((value) =>
+      value
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.email({ error: 'must be a comma list of emails' })))
+    .default([]),
+  // Emails (password reset codes) through Brevo's HTTPS API: Render's free plan blocks the SMTP
+  // ports, but not HTTPS. Optional, both or none: without them "Forgot password" says it is not
+  // set up. MAIL_FROM_EMAIL must be a sender verified in Brevo.
+  BREVO_API_KEY: z.string().min(20, 'looks too short').optional(),
+  MAIL_FROM_EMAIL: z.email({ error: 'must be an email address' }).optional(),
+  MAIL_FROM_NAME: z.string().max(60).default('ScanServe'),
+  // Only the tests change this (they run a stand-in for Brevo on this computer).
+  BREVO_API_URL: z.url().default('https://api.brevo.com/v3/smtp/email'),
 });
 
 const CLOUDINARY_KEYS = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
+const MAIL_KEYS = ['BREVO_API_KEY', 'MAIL_FROM_EMAIL'];
 
 // Treat blank lines like `PORT=` as "not set" so defaults apply instead of empty strings.
 const rawEnv = Object.fromEntries(
@@ -55,6 +76,13 @@ const result = envSchema
       return setCount === 0 || setCount === CLOUDINARY_KEYS.length;
     },
     { error: 'set all three CLOUDINARY_* variables, or none', path: ['CLOUDINARY_*'] },
+  )
+  .refine(
+    (values) => {
+      const setCount = MAIL_KEYS.filter((key) => values[key]).length;
+      return setCount === 0 || setCount === MAIL_KEYS.length;
+    },
+    { error: 'set both BREVO_API_KEY and MAIL_FROM_EMAIL, or neither', path: ['BREVO_API_KEY'] },
   )
   .safeParse(rawEnv);
 

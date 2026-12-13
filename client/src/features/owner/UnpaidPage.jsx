@@ -9,6 +9,7 @@ import { useSocket } from '../../hooks/useSocket.js';
 import { useToast } from '../../hooks/useToast.js';
 import { formatRupees } from '../../lib/format.js';
 import { timeAgo } from '../../lib/timeAgo.js';
+import PaymentChecks from './PaymentChecks.jsx';
 
 const CLOCK_TICK_MS = 30_000;
 
@@ -149,6 +150,8 @@ export default function UnpaidPage() {
           you can here.
         </p>
       </div>
+
+      <PaymentChecks />
 
       {list.status === 'loading' && (
         <p className="flex items-center gap-3 text-text-muted" role="status">

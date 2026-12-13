@@ -12,6 +12,14 @@ const email = z
   .max(254, 'Email is too long')
   .pipe(z.email({ error: 'Enter a valid email address' }));
 
+// A password being set (sign-up, change password, reset by the admin).
+export const newPasswordSchema = z
+  .string({ error: 'Enter a password' })
+  .min(8, 'Use at least 8 characters')
+  .refine((value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES, {
+    error: 'Password is too long',
+  });
+
 export const registerSchema = z
   .object({
     restaurantName: nameSchema('your café name'),
@@ -25,12 +33,7 @@ export const registerSchema = z
     upiId: upiIdSchema,
     ownerName: nameSchema('your name'),
     email,
-    password: z
-      .string({ error: 'Enter a password' })
-      .min(8, 'Use at least 8 characters')
-      .refine((value) => new TextEncoder().encode(value).length <= MAX_PASSWORD_BYTES, {
-        error: 'Password is too long',
-      }),
+    password: newPasswordSchema,
   })
   .strict();
 
@@ -38,5 +41,32 @@ export const loginSchema = z
   .object({
     email,
     password: z.string({ error: 'Enter your password' }).min(1, 'Enter your password').max(200),
+  })
+  .strict();
+
+// Settings → Change password. The owner is already logged in, so a wrong current password can
+// be named (unlike login, this reveals nothing about other accounts).
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ error: 'Enter your current password' })
+      .min(1, 'Enter your current password')
+      .max(200),
+    newPassword: newPasswordSchema,
+  })
+  .strict();
+
+// Forgot password, step 1: which account.
+export const forgotPasswordSchema = z.object({ email }).strict();
+
+// Forgot password, step 2: the 6-digit code from the email and the new password.
+export const resetPasswordSchema = z
+  .object({
+    email,
+    code: z
+      .string({ error: 'Enter the 6-digit code' })
+      .trim()
+      .regex(/^\d{6}$/, 'Enter the 6-digit code from the email'),
+    newPassword: newPasswordSchema,
   })
   .strict();

@@ -6,6 +6,9 @@ node_modules/
 .env.*
 !.env.example
 
+# Database backups (npm run backup): they hold customer data
+backups/
+
 # Build output
 dist/
 build/

@@ -3,6 +3,10 @@ import mongoose from 'mongoose';
 export const ORDER_STATUSES = ['new', 'ready', 'paid', 'cancelled'];
 // Orders the customer still has to collect or pay for.
 export const OPEN_ORDER_STATUSES = ['new', 'ready'];
+// Paid orders the owner still has to look at: marked paid by the customer and not checked yet,
+// or checked and the money was not there.
+export const OPEN_PAYMENT_CHECKS = ['pending', 'missing'];
+const PAYMENT_CHECKS = [...OPEN_PAYMENT_CHECKS, 'received', null];
 
 // Name and price are copied when the order is placed, so a later menu change never changes an
 // order that was already placed.
@@ -30,6 +34,11 @@ const orderSchema = new mongoose.Schema(
     status: { type: String, enum: ORDER_STATUSES, default: 'new' },
     paymentMethod: { type: String, enum: ['upi', 'cash', null], default: null },
     paidMarkedBy: { type: String, enum: ['customer', 'owner', null], default: null },
+    // Pay after eating is trust-based, so a payment the customer marked on their phone waits for
+    // the owner to check it in their UPI app or cash drawer: 'pending' until the owner taps
+    // Received ('received') or Not received ('missing'). A payment the owner marked is 'received'.
+    paymentCheck: { type: String, enum: PAYMENT_CHECKS, default: null },
+    paymentCheckedAt: { type: Date, default: null },
     // A random id the phone sends with each checkout. If the answer is lost and the customer taps
     // Place order again, the same id returns the order already saved instead of a second one.
     checkoutId: { type: String },
@@ -45,6 +54,8 @@ orderSchema.index({ deviceId: 1, createdAt: -1 });
 // "Collected today" on the owner dashboard: a café's paid orders within one day's paidAt range,
 // without reading every paid order the café has ever had.
 orderSchema.index({ restaurantId: 1, status: 1, paidAt: 1 });
+// The owner's "Check these payments" and "Money not received" lists.
+orderSchema.index({ restaurantId: 1, paymentCheck: 1 });
 // A number is never given out twice on the same day, even if something goes wrong.
 orderSchema.index({ restaurantId: 1, businessDate: 1, orderNumber: 1 }, { unique: true });
 // One order per checkout id per phone (orders without a checkout id are not indexed).
@@ -79,8 +90,11 @@ orderSchema.methods.toKitchen = function toKitchen() {
     items: this.items.map(({ name, price, qty }) => ({ name, price, qty })),
     total: this.total,
     status: this.status,
+    paymentMethod: this.paymentMethod,
+    paymentCheck: this.paymentCheck,
     createdAt: this.createdAt,
     readyAt: this.readyAt,
+    paidAt: this.paidAt,
     cancelledAt: this.cancelledAt,
   };
 };

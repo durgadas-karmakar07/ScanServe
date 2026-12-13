@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router';
 import Alert from '../../components/ui/Alert.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Input from '../../components/ui/Input.jsx';
+import PasswordInput from '../../components/ui/PasswordInput.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError.js';
 import { slugify } from '../../lib/slug.js';
@@ -23,7 +24,6 @@ export default function RegisterPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   // The link name follows the café name until the owner edits it themselves.
   const [isSlugEdited, setIsSlugEdited] = useState(false);
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -134,10 +134,9 @@ export default function RegisterPage() {
           onChange={updateField}
           error={fieldErrors.email}
         />
-        <Input
+        <PasswordInput
           id="password"
           name="password"
-          type={isPasswordVisible ? 'text' : 'password'}
           label="Password"
           hint="At least 8 characters"
           autoComplete="new-password"
@@ -146,15 +145,17 @@ export default function RegisterPage() {
           onChange={updateField}
           error={fieldErrors.password}
         />
-        <label className="flex min-h-12 items-center gap-3">
-          <input
-            type="checkbox"
-            className="size-6 accent-primary"
-            checked={isPasswordVisible}
-            onChange={(event) => setIsPasswordVisible(event.target.checked)}
-          />
-          Show password
-        </label>
+        <p className="text-base text-text-muted">
+          Free for 30 days, no payment details needed. By creating a café you accept the{' '}
+          <Link to="/terms" className={AUTH_LINK_CLASS}>
+            Terms
+          </Link>{' '}
+          and the{' '}
+          <Link to="/privacy" className={AUTH_LINK_CLASS}>
+            Privacy policy
+          </Link>
+          .
+        </p>
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? (
             <LoaderCircle size={24} className="animate-spin" aria-hidden="true" />

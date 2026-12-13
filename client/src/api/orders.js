@@ -22,8 +22,13 @@ export const getKitchenOrders = (token, options) =>
 export const markOrderReady = (token, orderId) =>
   request(`/api/orders/${encodeURIComponent(orderId)}/ready`, { method: 'PATCH', token });
 
-export const cancelOrder = (token, orderId) =>
-  request(`/api/orders/${encodeURIComponent(orderId)}/cancel`, { method: 'PATCH', token });
+// blockPhone: also stop the phone that placed it from ordering here again (fake orders).
+export const cancelOrder = (token, orderId, { blockPhone = false } = {}) =>
+  request(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: 'PATCH',
+    token,
+    body: blockPhone ? { blockPhone } : undefined,
+  });
 
 // ---- Paying (step 1.7) ----
 
@@ -53,6 +58,19 @@ export const getMyOpenOrders = (slug, deviceId, options) =>
 // Owner dashboard numbers: today's orders and money collected, and what is still open.
 export const getOrderSummary = (token, options) =>
   request('/api/orders/summary', { token, ...options });
+
+// Owner: payments customers marked on their phone that are not checked yet ('pending') or were
+// not received ('missing'), newest first.
+export const getPaymentChecks = (token, options) =>
+  request('/api/orders?status=paid&check=pending,missing&order=newest', { token, ...options });
+
+// result: 'received' or 'missing' (Not received).
+export const checkPayment = (token, orderId, result) =>
+  request(`/api/orders/${encodeURIComponent(orderId)}/payment-check`, {
+    method: 'PATCH',
+    token,
+    body: { result },
+  });
 
 // Owner dashboard queue: orders waiting in the kitchen and ready but unpaid, oldest first.
 export const getOrderQueue = (token, options) =>

@@ -101,6 +101,12 @@
     font-weight: 400;
   }
 
+  /* Password fields have their own eye button (PasswordInput); hide Edge's built-in one so
+     there are never two. */
+  input::-ms-reveal {
+    display: none;
+  }
+
   /* The serif face has one weight; never let the browser fake a bold version of it. */
   h1,
   h2,

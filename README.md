@@ -6,7 +6,7 @@
 
 ![Status](https://img.shields.io/badge/status-in%20development-C2410C)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
 ![Socket.io](https://img.shields.io/badge/Socket.io-real--time-010101?logo=socketdotio&logoColor=white)
@@ -87,7 +87,7 @@ flowchart LR
 |---|---|
 | Frontend | React 19, Vite, React Router, Tailwind CSS v4 |
 | Real time | Socket.io |
-| Backend | Node.js 20+, Express 5 |
+| Backend | Node.js 22, Express 5 |
 | Database | MongoDB Atlas, Mongoose |
 | Validation and security | zod, bcryptjs, JSON Web Tokens, helmet, express-rate-limit |
 | Photos | Cloudinary (signed uploads straight from the browser) |
@@ -116,7 +116,7 @@ REST handles every change (place order, mark ready, mark paid); Socket.io only p
 ## Getting started
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) 20 or newer
+- [Node.js](https://nodejs.org/) 22
 - A free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster
 - Git
 
@@ -163,6 +163,8 @@ If the API cannot reach MongoDB, check that your computer's IP address is allowe
 | `CLIENT_ORIGIN` | Frontend URL allowed by CORS, e.g. `http://localhost:5173` |
 | `TZ_BUSINESS` | Time zone for daily order numbers: `Asia/Kolkata` |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Optional, all three or none: from the Cloudinary dashboard, for photo uploads |
+| `ADMIN_EMAILS` | Optional: comma-separated login emails of the owner accounts that may open the admin page (`/owner/admin`) |
+| `BREVO_API_KEY`, `MAIL_FROM_EMAIL` | Optional, both or neither: a [Brevo](https://www.brevo.com/) API key and a sender verified in Brevo, for "Forgot password" codes by email |
 
 **client/.env**
 
@@ -170,8 +172,23 @@ If the API cannot reach MongoDB, check that your computer's IP address is allowe
 |---|---|
 | `VITE_API_URL` | Backend URL, e.g. `http://localhost:5000` |
 | `VITE_DEMO_MENU_URL` | Optional: where "Try the live demo" on the landing page goes. Empty means `/m/tiffin-table` on the same site; locally, use the live site's demo menu (the value in `.env.example`) |
+| `VITE_SUPPORT_WHATSAPP` | Optional, public: your support WhatsApp number with country code, digits only (e.g. `919812345678`). Shows the help, renew and forgot-password buttons; empty hides them |
 
 Never commit `.env` files. Only `.env.example` (with empty values) belongs in the repository.
+
+### Backups
+
+Run from `server/`. Backups go to `server/backups/` (never committed, because they contain customer data); copy each one somewhere safe.
+
+```bash
+npm run backup                                   # the database in server/.env
+npm run backup -- --ask                          # asks for a connection string, e.g. production
+npm run restore -- backups/<folder> --ask        # restores into an EMPTY database only
+```
+
+### Tests
+
+Run from `server/`: `npm test`. The API tests (login, orders and prices, payments, plans and admin, limits) start the app against the database in `server/.env` and delete every test café they create.
 
 ## Project structure
 

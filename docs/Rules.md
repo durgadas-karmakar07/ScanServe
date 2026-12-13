@@ -15,7 +15,7 @@ The standards every change to ScanServe follows: libraries, code style, naming, 
 - TypeScript, Next.js, Redux / Zustand / MobX (use React Context + hooks)
 - UI kits: MUI, Bootstrap, Chakra, Ant Design, shadcn (we build small components with Tailwind)
 - `axios` (use the `fetch` wrapper in `client/src/api/client.js`), `moment` (use `Intl` / plain `Date`)
-- Firebase, Supabase, any payment gateway, any OTP/SMS service
+- Firebase, Supabase, any payment gateway, any OTP/SMS service for customers (exception, 2026-12-13, with the developer's OK: owner "Forgot password" codes by email through Brevo's HTTPS API, called with `fetch`, no SDK)
 - `express-async-handler` (Express 5 already catches errors from async handlers)
 
 Any new library needs the user's OK first. State what it does and why the current list is not enough.
@@ -68,7 +68,8 @@ Security is a hard requirement from Phase 1, not a later phase. Every change mus
 - `JWT_SECRET` is at least 32 random characters. Tokens expire in 7 days and carry only `staffId`, `restaurantId`, `role` and `tokenVersion`.
 - `Staff.tokenVersion` is checked on every request. Changing the password or "log out everywhere" increments it, which kills all old tokens.
 - Login and register errors never reveal which field was wrong: always "Invalid email or password".
-- Rate limits: login/register 5 failed attempts per 15 minutes per IP + email, plus per IP: 30 failed login/register attempts per 15 minutes and 5 new cafés per hour; order creation 10 per minute per device and per IP; everything else 300 per 15 minutes per IP. Set `app.set('trust proxy', 1)` on Render so limits see the real IP.
+- Forgot password: the first answer is the same for every email and is sent before any lookup; codes are 6 random digits, stored only as an HMAC keyed with `JWT_SECRET`, valid 10 minutes and once, dead after 5 wrong tries; at most 3 codes an hour per email; a reset raises `tokenVersion`.
+- Rate limits: login/register 5 failed attempts per 15 minutes per IP + email, plus per IP: 30 failed login/register attempts per 15 minutes and 5 new cafés per hour; order creation 10 per minute per device and per IP; everything else 300 per 15 minutes per IP, except requests with a correctly signed owner login, which count 1,000 per 15 minutes per café instead (changed 2026-12-12 with the developer's OK, so a busy café's own screens on shared Wi-Fi do not use up its customers' limit); change password and admin password resets 5 wrong attempts per 15 minutes per owner. Set `app.set('trust proxy', 1)` on Render so limits see the real IP.
 - Token storage: the JWT is kept in `localStorage` and sent as `Authorization: Bearer`. This is an accepted trade-off because the frontend and API are on different domains; the XSS rules below are what keep it safe. If the app gets its own domain later, switch to an httpOnly, Secure, SameSite cookie.
 
 **Authorization**

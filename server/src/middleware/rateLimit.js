@@ -1,4 +1,5 @@
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { verifyToken } from '../utils/token.js';
 import { MongoRateLimitStore } from './mongoRateLimitStore.js';
 
 const ONE_MINUTE = 60 * 1000;
@@ -15,11 +16,42 @@ const ipKey = (req) => ipKeyGenerator(req.ip);
 
 const baseOptions = { standardHeaders: 'draft-8', legacyHeaders: false };
 
-// Default limit for every /api route (Rules.md section 5).
+const IP_LIMIT = 300;
+// One café's own screens (dashboard, kitchen tablet, owner's phone) for 15 minutes.
+const CAFE_LIMIT = 1000;
+
+// The café id from a correctly signed owner token, or null. Only the signature is checked here
+// (cheap, no database); requireAuth still checks that the login was not revoked. Kept on req so
+// the key and the limit below check it once.
+function signedCafeId(req) {
+  if (req.signedCafeId === undefined) {
+    const header = req.get('authorization') ?? '';
+    let cafeId = null;
+    if (header.startsWith('Bearer ')) {
+      try {
+        const { restaurantId } = verifyToken(header.slice('Bearer '.length).trim());
+        if (typeof restaurantId === 'string') cafeId = restaurantId;
+      } catch {
+        cafeId = null;
+      }
+    }
+    req.signedCafeId = cafeId;
+  }
+  return req.signedCafeId;
+}
+
+// Default limit for every /api route (Rules.md section 5): per IP for customers and visitors.
+// Requests with a signed owner login count per café instead, so a busy café whose kitchen and
+// dashboard share the Wi-Fi with its customers does not use up the customers' limit, and the
+// owner's screens are not blocked by a crowd on one mobile-network IP.
 export const apiLimiter = rateLimit({
   ...baseOptions,
   windowMs: FIFTEEN_MINUTES,
-  limit: 300,
+  keyGenerator: (req) => {
+    const cafeId = signedCafeId(req);
+    return cafeId ? `cafe:${cafeId}` : ipKey(req);
+  },
+  limit: (req) => (signedCafeId(req) ? CAFE_LIMIT : IP_LIMIT),
   message: rateLimitMessage('Too many requests. Please try again in a few minutes.'),
 });
 
@@ -54,6 +86,37 @@ export const signupIpLimiter = rateLimit({
   skipFailedRequests: true,
   keyGenerator: ipKey,
   message: rateLimitMessage('Too many new cafés from this network. Please try again later.'),
+});
+
+// Change password: a stolen login token alone must not be enough to guess the current password.
+// 5 wrong attempts per owner per 15 minutes, like login. Runs after requireAuth.
+export const passwordChangeLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: FIFTEEN_MINUTES,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `staff:${req.auth.staffId}`,
+  message: rateLimitMessage('Too many attempts. Please wait 15 minutes and try again.'),
+});
+
+// Forgot password: at most 3 codes an hour for one email, so nobody can flood an owner's inbox
+// (kept in MongoDB, so a server restart does not reset it), and 10 an hour per network. Every
+// request counts, sent or not. Run after validation, so the key is the checked email.
+export const resetCodeEmailLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: ONE_HOUR,
+  limit: 3,
+  keyGenerator: (req) => `email:${req.valid.body.email}`,
+  store: new MongoRateLimitStore('reset-code-email:'),
+  message: rateLimitMessage('Too many codes for this email. Please wait an hour and try again.'),
+});
+
+export const resetCodeIpLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: ONE_HOUR,
+  limit: 10,
+  keyGenerator: ipKey,
+  message: rateLimitMessage('Too many codes from this network. Please wait an hour.'),
 });
 
 // New customer devices. Only new IDs count (a phone confirming its existing ID gets 200), and
