@@ -34,7 +34,10 @@ export default function PrivacyPage() {
         <p>
           We do not ask for or store phone numbers, locations, contacts, or card or bank details.
           Payments go straight from the customer&apos;s UPI app to the café&apos;s UPI ID, or as
-          cash; ScanServe never receives the money.
+          cash; ScanServe never receives the money. If a café uses online payment, the customer pays
+          on Razorpay&apos;s own page and gives their payment details to Razorpay, not to us; we
+          keep the café&apos;s Razorpay key locked (encrypted) only to ask Razorpay whether an order
+          was paid.
         </p>
       </LegalSection>
 
@@ -64,10 +67,11 @@ export default function PrivacyPage() {
       <LegalSection title="3. Where it is kept">
         <p>
           We use trusted providers to run ScanServe: MongoDB Atlas (database), Render (server),
-          Netlify (website), Cloudinary (photos) and Brevo (emails). New-order alerts travel
-          encrypted through the browser maker&apos;s alert service (for example Google or Apple),
-          which cannot read them. Providers store data on our behalf only, and some of their servers
-          are outside India. Data travels over encrypted (HTTPS) connections.
+          Netlify (website), Cloudinary (photos), Brevo (emails) and, for cafés that use it,
+          Razorpay (online payments). New-order alerts travel encrypted through the browser
+          maker&apos;s alert service (for example Google or Apple), which cannot read them.
+          Providers store data on our behalf only, and some of their servers are outside India. Data
+          travels over encrypted (HTTPS) connections.
         </p>
         <p>
           In the browser we keep only what the app needs to work: the owner&apos;s login and the
@@ -105,7 +109,7 @@ export default function PrivacyPage() {
       <LegalSection title="7. Changes and contact">
         <p>
           If we change this policy, we update the date at the top and tell café owners in the app or
-          on WhatsApp. For questions or complaints (our grievance contact): <LegalContact />
+          by email. For questions or complaints (our grievance contact): <LegalContact />
         </p>
       </LegalSection>
     </LegalLayout>

@@ -51,7 +51,13 @@ export default function TodayStats({ summary, error, onRetry }) {
           value={today ? formatRupees(today.paidAmount) : '…'}
           hint={
             today
-              ? `Cash ${formatRupees(today.cashAmount)} · UPI ${formatRupees(today.upiAmount)}`
+              ? [
+                  `Cash ${formatRupees(today.cashAmount)}`,
+                  `UPI ${formatRupees(today.upiAmount)}`,
+                  today.onlineAmount ? `Online ${formatRupees(today.onlineAmount)}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
               : null
           }
         />

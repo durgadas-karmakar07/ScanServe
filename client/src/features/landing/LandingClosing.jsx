@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import Wordmark from '../../components/Wordmark.jsx';
 import CtaButtons from './CtaButtons.jsx';
-import { supportWhatsAppLink } from '../../lib/support.js';
+import { supportEmailLink } from '../../lib/support.js';
 import { DEMO_MENU_URL } from './content.js';
 import NightBackdrop from './NightBackdrop.jsx';
 import { useOwnerEntry } from './useOwnerEntry.js';
@@ -12,7 +12,8 @@ const FOOTER_LINK_CLASS =
 // The last invitation on a night band, then the footer on the same dark background.
 export default function LandingClosing() {
   const entry = useOwnerEntry();
-  const contactLink = supportWhatsAppLink(
+  const contactLink = supportEmailLink(
+    'ScanServe for my café',
     'Hi, I would like to know more about ScanServe for my café.',
   );
   // `href` for the demo, because it can be on another site; `to` moves within the app. A
@@ -21,7 +22,7 @@ export default function LandingClosing() {
     { to: entry.to, label: entry.label },
     { href: DEMO_MENU_URL, label: 'Live demo' },
     ...(entry.isOwner ? [] : [{ to: '/owner/login', label: 'Owner log in' }]),
-    ...(contactLink ? [{ href: contactLink, label: 'Contact us', isExternal: true }] : []),
+    ...(contactLink ? [{ href: contactLink, label: 'Contact us' }] : []),
     { to: '/terms', label: 'Terms' },
     { to: '/privacy', label: 'Privacy' },
   ];

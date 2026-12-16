@@ -1,9 +1,9 @@
-import { CircleAlert, KeyRound, MessageCircle } from 'lucide-react';
+import { CircleAlert, KeyRound, Mail } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../../hooks/useAuth.js';
 import { formatDate } from '../../lib/format.js';
-import { supportWhatsAppLink } from '../../lib/support.js';
+import { supportEmailLink } from '../../lib/support.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Start reminding the owner this many days before the plan ends.
@@ -23,14 +23,14 @@ function planMessage(plan, now) {
     return {
       tone: 'danger',
       text: 'Your café is paused by ScanServe. Customers can see your menu but cannot order.',
-      action: 'Message ScanServe',
+      action: 'Email ScanServe',
     };
   }
   if (!plan.isActive) {
     return {
       tone: 'danger',
       text: `Your ScanServe plan ended on ${formatDate(plan.endsAt)}. Customers can see your menu but cannot order until you renew.`,
-      action: 'Renew on WhatsApp',
+      action: 'Email us to renew',
     };
   }
   if (!plan.endsAt) return null;
@@ -39,7 +39,7 @@ function planMessage(plan, now) {
   return {
     tone: 'warning',
     text: `Your ScanServe plan ends ${daysLeft <= 1 ? 'tomorrow' : `in ${daysLeft} days`}, on ${formatDate(plan.endsAt)}. Renew to keep taking orders.`,
-    action: 'Renew on WhatsApp',
+    action: 'Email us to renew',
   };
 }
 
@@ -49,7 +49,8 @@ export default function PlanBanner() {
   const { staff, restaurant } = useAuth();
   const [now] = useState(() => Date.now());
   const message = restaurant.plan ? planMessage(restaurant.plan, now) : null;
-  const whatsApp = supportWhatsAppLink(
+  const contactLink = supportEmailLink(
+    `Renew ScanServe: ${restaurant.name}`,
     `Hi, I want to renew ScanServe for my café ${restaurant.name} (${window.location.host}/m/${restaurant.slug}).`,
   );
 
@@ -75,9 +76,9 @@ export default function PlanBanner() {
             <CircleAlert size={24} className="mt-0.5 shrink-0" aria-hidden="true" />
             {message.text}
           </p>
-          {whatsApp && (
-            <a href={whatsApp} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
-              <MessageCircle size={20} aria-hidden="true" />
+          {contactLink && (
+            <a href={contactLink} className={LINK_CLASS}>
+              <Mail size={20} aria-hidden="true" />
               {message.action}
             </a>
           )}

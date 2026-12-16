@@ -55,14 +55,17 @@ export async function buildSummary(cafeId) {
   const checkRow = (check) => checks.find((row) => row._id === check) ?? { count: 0, amount: 0 };
   const cashAmount = paidWith('cash');
   const upiAmount = paidWith('upi');
+  // Paid through the café's Razorpay, confirmed by Razorpay.
+  const onlineAmount = paidWith('online');
   return {
     businessDate: today,
     today: {
       orders: placed?.orders ?? 0,
       cancelled: placed?.cancelled ?? 0,
-      paidAmount: cashAmount + upiAmount,
+      paidAmount: cashAmount + upiAmount + onlineAmount,
       cashAmount,
       upiAmount,
+      onlineAmount,
     },
     open: {
       newCount: open?.newCount ?? 0,

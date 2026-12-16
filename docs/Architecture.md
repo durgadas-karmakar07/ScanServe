@@ -101,7 +101,7 @@ scanserve/
 |---|---|---|
 | `/` | Landing page: what ScanServe is, how an order flows, real screens, FAQ, and links to create a café, log in or open the live demo menu (static, no API calls except the saved-login check). With a saved owner login, "Create your café" becomes "Go to your café" → `/owner/overview` | Anyone |
 | `/health` | Setup check: can the app reach the API? | Anyone |
-| `/terms`, `/privacy` | Terms of use and Privacy policy in plain language (linked from the landing footer and the sign-up form; contact by WhatsApp when `VITE_SUPPORT_WHATSAPP` is set) | Anyone |
+| `/terms`, `/privacy` | Terms of use and Privacy policy in plain language (linked from the landing footer and the sign-up form; contact: the support email) | Anyone |
 | `/m/:slug` | Menu + cart | Customer |
 | `/m/:slug/order/:orderId` | Order status + pay | Customer |
 | `/owner/register`, `/owner/login` | Create café / log in | Owner |
@@ -118,7 +118,7 @@ scanserve/
 ## 5. Database schema (MongoDB, Mongoose)
 
 ```js
-Restaurant  { name, slug (unique), tagline, upiId, isAcceptingOrders: true, coverPhoto, logo, planEndsAt (null = no end), isSuspended: false, isDailyReportOn: true, blockedDevices: [{ deviceId, name, blockedAt }] (max 100), createdAt }
+Restaurant  { name, slug (unique), tagline, upiId, isAcceptingOrders: true, coverPhoto, logo, planEndsAt (null = no end), isSuspended: false, isDailyReportOn: true, googleReviewUrl, razorpay: { keyId, keySecretSealed (AES-256-GCM, select: false), isEnabled, connectedAt } | null, blockedDevices: [{ deviceId, name, blockedAt }] (max 100), createdAt }
 Staff       { restaurantId, name, email (unique), passwordHash (select: false), role: 'owner', tokenVersion: 0, hasTemporaryPassword: false }
 MenuItem    { restaurantId, name, description, category, price (integer ₹ 1–99999), isVeg, isAvailable: true, photo, sortOrder, createdAt, updatedAt }
 Photo       { publicId, version }   // Cloudinary id in scanserve/<NODE_ENV>/<restaurantId>/<dish|cover|logo>/; URLs are built when sending
@@ -128,8 +128,9 @@ Order       {
   items: [{ menuItemId, name, price, qty }],   // name + price COPIED at order time
   total,                                        // calculated by the server
   status: 'new' | 'ready' | 'paid' | 'cancelled',
-  paymentMethod: null | 'upi' | 'cash',
-  paidMarkedBy: null | 'customer' | 'owner',
+  paymentMethod: null | 'upi' | 'cash' | 'online',
+  paidMarkedBy: null | 'customer' | 'owner' | 'razorpay',
+  onlinePayment: { linkId, url, attempt, expiresAt, paymentId } | null,   // the café's Razorpay payment page
   paymentCheck: null | 'pending' | 'received' | 'missing',   // owner's check of a customer-marked payment
   paymentCheckedAt,
   createdAt, readyAt, paidAt, cancelledAt
@@ -258,6 +259,10 @@ Each signature is for exactly one photo. It covers `allowed_formats=jpg,jpeg,png
 | PATCH | `/api/orders/:id/payment-check` | Owner | Owner checks a customer-marked payment: `received` / `missing` |
 | POST | `/api/auth/logout-all` | Owner | Log out everywhere: raises `tokenVersion`, cuts the café's kitchen sockets |
 | POST | `/api/auth/change-password` | Owner | Change password: new hash, raises `tokenVersion`, returns a new token for this device |
+| PUT, PATCH, DELETE | `/api/restaurant/razorpay` | Owner | Connect `{ keyId, keySecret }` (checked with Razorpay first; wrong keys `400 RAZORPAY_KEYS_INVALID`, counted like wrong passwords), turn "Pay online" on/off `{ isEnabled }`, or disconnect; the secret is sealed and never sent back |
+| POST | `/api/public/orders/:id/pay-online` | Device (must own it) | Ready order only: `{ url }` of a Razorpay payment page (made with the café's keys, ₹ from the server, 30 minutes, reused while it lasts), or `{ isPaid, order, restaurant }`; `409 NOT_READY`, `409 ONLINE_PAYMENT_OFF`, `502 ONLINE_PAYMENT_FAILED` |
+| POST | `/api/public/orders/:id/check-online` | Device (must own it) | After Razorpay sends the customer back: the server asks Razorpay (GET payment link) and marks the order `paid` / `online` / `paidMarkedBy: razorpay` / `paymentCheck: received` only if the link is paid in full for this order |
+| POST | `/api/orders/:id/check-online` | Owner | The same check, for a customer who never came back |
 | GET | `/api/push/public-key` | Owner | `{ publicKey }` for turning on new-order alerts (`503 PUSH_NOT_CONFIGURED` without VAPID keys) |
 | POST, DELETE | `/api/push/subscriptions` | Owner | Save `{ endpoint, keys }` / forget `{ endpoint }` for this browser; only https endpoints on fcm.googleapis.com, updates.push.services.mozilla.com, web.push.apple.com and *.notify.windows.com (no request forgery) |
 | POST | `/api/push/test` | Owner | `{ endpoint }`: a test alert to this browser only |
@@ -270,7 +275,7 @@ Each signature is for exactly one photo. It covers `allowed_formats=jpg,jpeg,png
 
 **First-day checklist and blocked phones (2026-12-12).** The Overview shows "Get your café ready" (dishes, cover or logo, QR poster, kitchen screen, a test order) until every step is done or the owner hides it; the QR and kitchen steps are remembered in the browser (`lib/setupStorage.js`), the rest come from `GET /api/restaurant/setup`. For fake or prank orders, the kitchen Cancel sheet has "Cancel and block this phone": that device gets `403 DEVICE_BLOCKED` ("Please order at the counter") when it orders at this café, and Settings lists blocked phones with Unblock. A phone that clears its browser data gets a new device ID, so blocking stops casual pranks, not a determined attacker; "Taking orders" off is the backstop.
 
-**Plans and the admin page (2026-12-12).** Every new café gets a 30-day free trial (`planEndsAt`); cafés from before have no end date. A café takes orders only when the owner's switch is on **and** the plan is active (not `isSuspended`, and `planEndsAt` empty or in the future). Otherwise the customer menu shows the usual "not taking orders" (the public `isAcceptingOrders` is the combined value, with no plan details), `POST /api/public/:slug/orders` answers `409 NOT_ACCEPTING_ORDERS`, and the owner keeps every page and all data. The owner's `restaurant` adds `plan: { endsAt, isSuspended, isActive }` (its `isAcceptingOrders` stays the owner's own switch), and the owner area shows a banner from 7 days before the end, with a WhatsApp renew link when `VITE_SUPPORT_WHATSAPP` is set. `staff` adds `isAdmin` and `hasTemporaryPassword`. Admin routes need the owner token **and** an email in `ADMIN_EMAILS`; anyone else gets `404 NOT_FOUND`. A password reset needs the admin's own password again (5 wrong attempts per 15 minutes, shared with Change password), so a stolen admin token alone cannot take over other cafés; the owner then logs in with the temporary password and is asked to choose their own.
+**Plans and the admin page (2026-12-12).** Every new café gets a 30-day free trial (`planEndsAt`); cafés from before have no end date. A café takes orders only when the owner's switch is on **and** the plan is active (not `isSuspended`, and `planEndsAt` empty or in the future). Otherwise the customer menu shows the usual "not taking orders" (the public `isAcceptingOrders` is the combined value, with no plan details), `POST /api/public/:slug/orders` answers `409 NOT_ACCEPTING_ORDERS`, and the owner keeps every page and all data. The owner's `restaurant` adds `plan: { endsAt, isSuspended, isActive }` (its `isAcceptingOrders` stays the owner's own switch), and the owner area shows a banner from 7 days before the end, with a WhatsApp renew link when `VITE_SUPPORT_EMAIL` is set. `staff` adds `isAdmin` and `hasTemporaryPassword`. Admin routes need the owner token **and** an email in `ADMIN_EMAILS`; anyone else gets `404 NOT_FOUND`. A password reset needs the admin's own password again (5 wrong attempts per 15 minutes, shared with Change password), so a stolen admin token alone cannot take over other cafés; the owner then logs in with the temporary password and is asked to choose their own.
 | POST | `/api/devices` | — | Create or confirm a device ID |
 | GET | `/api/public/:slug/menu` | — | Restaurant info + all dishes (sold-out ones flagged) |
 | POST | `/api/public/:slug/orders` | Device | Place order: `{ customerName, items: [{ menuItemId, qty }] }` |
@@ -313,6 +318,7 @@ The server assigns rooms from the verified JWT or device ID; clients cannot pick
 | Web Push (`web-push`) | "Food is ready" notifications | 4 |
 | Web Push (`web-push`, moved up 2026-12-13) | New-order alerts on owners' phones: `notifyNewOrder` after every order (not awaited), `public/sw.js` shows them and opens /kitchen on tap; gone browsers (404/410) are forgotten | 2026-12-13 |
 | GitHub Actions (`.github/workflows/daily-reports.yml`) | Starts the nightly reports at 17:00 UTC (10:30 pm IST) with the repository secret `JOB_SECRET` | 2026-12-13 |
+| Razorpay (each café's own account; Payment Links API over HTTPS with `fetch`, no SDK; 2026-12-16 at the developer's request) | Optional "Pay online": UPI, cards, net banking; Razorpay confirms the payment, the money goes to the café's bank, Razorpay's fee (about 2%) is the café's. Without it, payments go to the café's UPI ID and the owner checks them | 2026-12-16 |
 | Brevo (transactional email API, HTTPS, called with `fetch`) | Forgot password codes (free plan: 300 emails a day; Render's free plan blocks SMTP ports, HTTPS is allowed; without an own domain Brevo sends from a brevosend.com address) | 2026-12-13 |
 
 No payment gateway. Money goes straight from the customer's UPI app to the café's UPI ID.
@@ -340,7 +346,7 @@ VAPID_PRIVATE_KEY=
 # client/.env
 VITE_API_URL=http://localhost:5000
 VITE_DEMO_MENU_URL=https://scanserve-cafe.netlify.app/m/tiffin-table   # optional: landing page demo link; empty = /m/tiffin-table on the same site
-VITE_SUPPORT_WHATSAPP=   # optional, public: operator's WhatsApp number, digits with country code; empty hides the WhatsApp buttons
+VITE_SUPPORT_EMAIL=      # optional, public: customer service email for help, renewals and the legal pages; empty uses scanserve.official@gmail.com (no phone number is shown anywhere)
 ```
 
 **Production:** the server variables are set in the Render dashboard (`NODE_ENV=production`, `CLIENT_ORIGIN` = the Netlify URL, `MONGODB_URI` for the `scanserve-prod` user and the `scanserve_prod` database, its own `JWT_SECRET`). `VITE_API_URL` for the live site is in `netlify.toml` (public value). Atlas allows only the home IP and Render's Singapore outbound ranges.

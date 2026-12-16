@@ -5,8 +5,13 @@ import {
   getMyOrder,
   markMyOrderPaid,
 } from '../controllers/order.controller.js';
+import { customerCheckOnline, customerPayOnline } from '../controllers/onlinePayment.controller.js';
 import { getPublicMenu } from '../controllers/public.controller.js';
-import { orderDeviceLimiter, orderIpLimiter } from '../middleware/rateLimit.js';
+import {
+  onlinePaymentLimiter,
+  orderDeviceLimiter,
+  orderIpLimiter,
+} from '../middleware/rateLimit.js';
 import { requireDevice } from '../middleware/requireDevice.js';
 import { validate } from '../middleware/validate.js';
 import { idParamsSchema } from '../validators/common.js';
@@ -46,6 +51,22 @@ router.post(
   requireDevice,
   validate({ params: idParamsSchema, body: payOrderSchema }),
   markMyOrderPaid,
+);
+
+// Online payment through the café's own Razorpay (only when the café turned it on).
+router.post(
+  '/orders/:id/pay-online',
+  requireDevice,
+  onlinePaymentLimiter,
+  validate({ params: idParamsSchema }),
+  customerPayOnline,
+);
+router.post(
+  '/orders/:id/check-online',
+  requireDevice,
+  onlinePaymentLimiter,
+  validate({ params: idParamsSchema }),
+  customerCheckOnline,
 );
 
 export default router;

@@ -1,6 +1,6 @@
-import { Banknote, LoaderCircle, RotateCw, Smartphone, Wallet } from 'lucide-react';
+import { Banknote, CreditCard, LoaderCircle, RotateCw, Smartphone, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getUnpaidOrders, markOrderPaid } from '../../api/orders.js';
+import { checkOnlinePaymentAsOwner, getUnpaidOrders, markOrderPaid } from '../../api/orders.js';
 import Alert from '../../components/ui/Alert.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Card from '../../components/ui/Card.jsx';
@@ -136,6 +136,26 @@ export default function UnpaidPage() {
     }
   };
 
+  // The customer opened Razorpay but did not come back: ask Razorpay whether they paid.
+  const checkOnline = async (order) => {
+    if (busyIds.has(order.id)) return;
+    setBusy(order.id, true);
+    try {
+      const { isPaid } = await withAuth(checkOnlinePaymentAsOwner, order.id);
+      if (isPaid) {
+        focusIndexAfterRemoval.current = list.orders.findIndex((item) => item.id === order.id);
+        removeOrder(order.id);
+        showToast(`Order #${order.orderNumber} was paid online`);
+      } else {
+        showToast(`Order #${order.orderNumber} is not paid online yet`);
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setBusy(order.id, false);
+    }
+  };
+
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -248,6 +268,18 @@ export default function UnpaidPage() {
                           Paid cash<span className="sr-only"> for order {order.orderNumber}</span>
                         </Button>
                       </div>
+                      {order.hasOnlinePayment && (
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          aria-disabled={isBusy || undefined}
+                          onClick={() => checkOnline(order)}
+                        >
+                          <CreditCard size={24} aria-hidden="true" />
+                          Check online payment
+                          <span className="sr-only"> for order {order.orderNumber}</span>
+                        </Button>
+                      )}
                     </Card>
                   </li>
                 );

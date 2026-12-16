@@ -12,17 +12,19 @@ import Switch from '../../components/ui/Switch.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError.js';
 import { useToast } from '../../hooks/useToast.js';
-import { supportWhatsAppLink } from '../../lib/support.js';
+import { supportEmailLink } from '../../lib/support.js';
 import BlockedPhonesCard from './BlockedPhonesCard.jsx';
 import BrandingCard from './BrandingCard.jsx';
 import ChangePasswordCard from './ChangePasswordCard.jsx';
 import DailyReportCard from './DailyReportCard.jsx';
+import OnlinePaymentsCard from './OnlinePaymentsCard.jsx';
 import OrderAlertsCard from './OrderAlertsCard.jsx';
 
 const toForm = (restaurant) => ({
   name: restaurant.name,
   tagline: restaurant.tagline ?? '',
   upiId: restaurant.upiId,
+  googleReviewUrl: restaurant.googleReviewUrl ?? '',
 });
 
 export default function SettingsPage() {
@@ -54,7 +56,10 @@ export default function SettingsPage() {
 
   const isChanged = Object.entries(form).some(([key, value]) => value !== (restaurant[key] ?? ''));
   const menuLink = `${window.location.host}/m/${restaurant.slug}`;
-  const helpLink = supportWhatsAppLink(`Hi, I need help with ScanServe for my café: ${menuLink}`);
+  const helpLink = supportEmailLink(
+    'ScanServe help',
+    `Hi, I need help with ScanServe for my café: ${menuLink}`,
+  );
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -125,6 +130,8 @@ export default function SettingsPage() {
 
           <DailyReportCard />
 
+          <OnlinePaymentsCard />
+
           <Card>
             <form ref={formRef} className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
               <h2 className="text-h2">Café details</h2>
@@ -160,6 +167,19 @@ export default function SettingsPage() {
                 value={form.upiId}
                 onChange={updateField}
                 error={fieldErrors.upiId}
+              />
+              <Input
+                id="settings-review"
+                name="googleReviewUrl"
+                label="Google review link (optional)"
+                hint="Google Business Profile → Ask for reviews → copy the link. Customers see “Rate us on Google” after paying."
+                type="url"
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={form.googleReviewUrl}
+                onChange={updateField}
+                error={fieldErrors.googleReviewUrl}
               />
               <Button type="submit" disabled={!isChanged || isSaving}>
                 {isSaving ? (
@@ -211,11 +231,7 @@ export default function SettingsPage() {
             </Button>
             {/* Phones have no sidebar, so the admin page is reached from here. */}
             {staff.isAdmin && <LinkButton to="/owner/admin">Open the admin page</LinkButton>}
-            {helpLink && (
-              <LinkButton href={helpLink} isExternal>
-                Help on WhatsApp
-              </LinkButton>
-            )}
+            {helpLink && <LinkButton href={helpLink}>Email support</LinkButton>}
           </Card>
 
           <ChangePasswordCard />

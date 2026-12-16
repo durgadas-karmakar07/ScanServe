@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { getMyOrder, markMyOrderPaid } from '../../api/orders.js';
+import { checkOnlinePayment, getMyOrder, markMyOrderPaid, payOnline } from '../../api/orders.js';
 import Alert from '../../components/ui/Alert.jsx';
 import Badge from '../../components/ui/Badge.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -18,6 +18,7 @@ import LinkButton from '../../components/ui/LinkButton.jsx';
 import { useSocket } from '../../hooks/useSocket.js';
 import { readDeviceId } from '../../lib/deviceStorage.js';
 import { formatRupees } from '../../lib/format.js';
+import GoogleReviewCard from './GoogleReviewCard.jsx';
 import PayPanel from './PayPanel.jsx';
 
 // Status in colour and words (Design.md: never colour alone).
@@ -58,6 +59,9 @@ const STATUS = {
 
 const LOADING = { status: 'loading', order: null, restaurant: null, error: null };
 
+// How a paid order was paid, for the thank-you line.
+const PAID_WITH = { cash: 'in cash', upi: 'by UPI', online: 'online' };
+
 // /m/:slug/order/:orderId — the customer's order: number, status, items and total. Only the
 // phone that placed it can open it. The café's Ready or Cancel arrives over the live connection
 // (the phone vibrates on Ready); the page also checks again when the customer comes back to it,
@@ -86,6 +90,22 @@ export default function OrderStatusPage() {
       .then(({ order, restaurant }) => {
         setState({ status: 'ready', order, restaurant, error: null });
         document.title = `Order #${order.orderNumber}${restaurant ? ` · ${restaurant.name}` : ''}`;
+        // Back from Razorpay (or a Razorpay page was opened before): ask the server whether
+        // Razorpay has the payment. Only Razorpay's answer marks it paid.
+        if (order.status === 'ready' && order.hasOnlinePayment) {
+          checkOnlinePayment(orderId, deviceId)
+            .then((result) => {
+              if (!controller.signal.aborted && result.isPaid) {
+                setState({
+                  status: 'ready',
+                  order: result.order,
+                  restaurant: result.restaurant,
+                  error: null,
+                });
+              }
+            })
+            .catch(() => {});
+        }
       })
       .catch((err) => {
         if (controller.signal.aborted || err.name === 'AbortError') return;
@@ -129,6 +149,25 @@ export default function OrderStatusPage() {
       if (changedId === orderId) setCheckCount((count) => count + 1);
     },
   });
+
+  // Razorpay adds its payment details to the address when it sends the customer back; they are
+  // not needed on screen (the server asks Razorpay itself), so they are removed from the address.
+  useEffect(() => {
+    if (window.location.search.includes('razorpay_')) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
+
+  // Pay online: opens the café's Razorpay page, unless the order turns out to be paid already.
+  const handlePayOnline = async () => {
+    const result = await payOnline(orderId, deviceId);
+    if (result.url) {
+      window.location.assign(result.url);
+      return;
+    }
+    focusStatusNext.current = true;
+    setState({ status: 'ready', order: result.order, restaurant: result.restaurant, error: null });
+  };
 
   // The customer says they paid; the answer is the updated order.
   const handlePaid = async (method) => {
@@ -191,7 +230,7 @@ export default function OrderStatusPage() {
   const isNew = order.status === 'new';
   const title =
     order.status === 'paid'
-      ? `Paid ${order.paymentMethod === 'cash' ? 'in cash' : 'by UPI'}. Thank you!`
+      ? `Paid ${PAID_WITH[order.paymentMethod] ?? ''}. Thank you!`
       : status.title;
 
   return (
@@ -233,7 +272,12 @@ export default function OrderStatusPage() {
 
       {state.error && <Alert>Could not check for a new status. {state.error.message}</Alert>}
       {order.status === 'ready' && restaurant && (
-        <PayPanel order={order} restaurant={restaurant} onPaid={handlePaid} />
+        <PayPanel
+          order={order}
+          restaurant={restaurant}
+          onPaid={handlePaid}
+          onPayOnline={handlePayOnline}
+        />
       )}
       {isNew && (
         <Button variant="secondary" aria-disabled={isChecking || undefined} onClick={checkAgain}>
@@ -264,6 +308,10 @@ export default function OrderStatusPage() {
           </span>
         </div>
       </Card>
+
+      {order.status === 'paid' && restaurant?.googleReviewUrl && (
+        <GoogleReviewCard restaurantName={restaurant.name} reviewUrl={restaurant.googleReviewUrl} />
+      )}
 
       {isNew && <p className="text-text-muted">You pay after eating: UPI or cash.</p>}
       <LinkButton to={menuPath}>Order something else</LinkButton>

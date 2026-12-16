@@ -9,7 +9,7 @@ import { useAuth } from '../../../hooks/useAuth.js';
 import { useToast } from '../../../hooks/useToast.js';
 
 // Admin → "Forgot password" for an owner: the admin types their own password, and gets a
-// temporary password to send the owner (on WhatsApp). It is shown only here, only once.
+// temporary password to send the owner (by email or phone). It is shown only here, only once.
 export default function ResetPasswordSheet({ cafe, onClose }) {
   const { withAuth } = useAuth();
   const { showToast } = useToast();

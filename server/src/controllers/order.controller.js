@@ -6,7 +6,8 @@ import { blockDevice } from '../services/restaurant.service.js';
 import { AppError } from '../utils/AppError.js';
 
 // The café details the order status page shows, including the UPI ID the customer pays to
-// (the amount always comes from the order on the server).
+// (the amount always comes from the order on the server), whether "Pay online" (Razorpay) is
+// offered, and the café's Google review link for after paying.
 const restaurantForOrder = (restaurant) =>
   restaurant
     ? {
@@ -14,6 +15,8 @@ const restaurantForOrder = (restaurant) =>
         slug: restaurant.slug,
         upiId: restaurant.upiId,
         logoUrl: restaurant.toCustomer().logoUrl,
+        canPayOnline: restaurant.canPayOnline(),
+        googleReviewUrl: restaurant.googleReviewUrl,
       }
     : null;
 

@@ -6,6 +6,7 @@ import {
   markOrderPaid,
   markOrderReady,
 } from '../controllers/order.controller.js';
+import { ownerCheckOnline } from '../controllers/onlinePayment.controller.js';
 import { getOrderSummary } from '../controllers/summary.controller.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
@@ -40,5 +41,7 @@ router.patch(
   validate({ params: idParamsSchema, body: paymentCheckSchema }),
   checkOrderPayment,
 );
+
+router.post('/:id/check-online', validate({ params: idParamsSchema }), ownerCheckOnline);
 
 export default router;

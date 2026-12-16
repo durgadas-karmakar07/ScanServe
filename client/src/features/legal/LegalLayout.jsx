@@ -1,24 +1,24 @@
-import { MessageCircle } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link } from 'react-router';
 import Wordmark from '../../components/Wordmark.jsx';
-import { supportWhatsAppLink } from '../../lib/support.js';
+import { SUPPORT_EMAIL, supportEmailLink } from '../../lib/support.js';
 
 export const LEGAL_UPDATED = '13 December 2026';
 
 const LINK_CLASS =
   'inline-flex min-h-12 items-center font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary';
 
-// How to reach ScanServe about these pages: WhatsApp when the number is set.
+// How to reach ScanServe about these pages: the customer service email.
 export function LegalContact() {
-  const whatsApp = supportWhatsAppLink('Hi, I have a question about ScanServe.');
-  return whatsApp ? (
-    <a href={whatsApp} target="_blank" rel="noopener noreferrer" className={`${LINK_CLASS} gap-2`}>
-      <MessageCircle size={20} aria-hidden="true" />
-      Message ScanServe on WhatsApp
+  return (
+    <a
+      href={supportEmailLink('Question about ScanServe')}
+      className={`${LINK_CLASS} gap-2 break-all`}
+    >
+      <Mail size={20} aria-hidden="true" />
+      {SUPPORT_EMAIL}
     </a>
-  ) : (
-    <span>through the contact details given to you when your café was set up.</span>
   );
 }
 

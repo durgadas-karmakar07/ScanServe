@@ -6,6 +6,7 @@ export const OPEN_ORDER_STATUSES = ['new', 'ready'];
 // Paid orders the owner still has to look at: marked paid by the customer and not checked yet,
 // or checked and the money was not there.
 export const OPEN_PAYMENT_CHECKS = ['pending', 'missing'];
+export const PAYMENT_METHODS = ['upi', 'cash', 'online'];
 const PAYMENT_CHECKS = [...OPEN_PAYMENT_CHECKS, 'received', null];
 
 // Name and price are copied when the order is placed, so a later menu change never changes an
@@ -32,8 +33,20 @@ const orderSchema = new mongoose.Schema(
     // Calculated by the server from the menu, never taken from the client.
     total: { type: Number, required: true },
     status: { type: String, enum: ORDER_STATUSES, default: 'new' },
-    paymentMethod: { type: String, enum: ['upi', 'cash', null], default: null },
-    paidMarkedBy: { type: String, enum: ['customer', 'owner', null], default: null },
+    // 'online': paid through the café's own Razorpay and confirmed by Razorpay itself.
+    paymentMethod: { type: String, enum: [...PAYMENT_METHODS, null], default: null },
+    paidMarkedBy: { type: String, enum: ['customer', 'owner', 'razorpay', null], default: null },
+    // The Razorpay payment page made for this order (only when the café uses Razorpay).
+    onlinePayment: {
+      type: {
+        linkId: { type: String, required: true },
+        url: { type: String, required: true },
+        attempt: { type: Number, default: 1 },
+        expiresAt: { type: Date, required: true },
+        paymentId: { type: String, default: null },
+      },
+      default: null,
+    },
     // Pay after eating is trust-based, so a payment the customer marked on their phone waits for
     // the owner to check it in their UPI app or cash drawer: 'pending' until the owner taps
     // Received ('received') or Not received ('missing'). A payment the owner marked is 'received'.
@@ -74,6 +87,8 @@ orderSchema.methods.toCustomer = function toCustomer() {
     total: this.total,
     status: this.status,
     paymentMethod: this.paymentMethod,
+    // A Razorpay page was opened for it: on return the phone asks the server to check it.
+    hasOnlinePayment: Boolean(this.onlinePayment),
     createdAt: this.createdAt,
     readyAt: this.readyAt,
     paidAt: this.paidAt,
@@ -92,6 +107,7 @@ orderSchema.methods.toKitchen = function toKitchen() {
     status: this.status,
     paymentMethod: this.paymentMethod,
     paymentCheck: this.paymentCheck,
+    hasOnlinePayment: Boolean(this.onlinePayment),
     createdAt: this.createdAt,
     readyAt: this.readyAt,
     paidAt: this.paidAt,

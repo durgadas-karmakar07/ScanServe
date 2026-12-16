@@ -11,7 +11,7 @@ export default function ShareReportButton({ restaurantName, summary }) {
   const lines = [
     `*${restaurantName}* · ${date}`,
     `Orders: ${today.orders}`,
-    `Collected: ${formatRupees(today.paidAmount)} (cash ${formatRupees(today.cashAmount)}, UPI ${formatRupees(today.upiAmount)})`,
+    `Collected: ${formatRupees(today.paidAmount)} (cash ${formatRupees(today.cashAmount)}, UPI ${formatRupees(today.upiAmount)}${today.onlineAmount ? `, online ${formatRupees(today.onlineAmount)}` : ''})`,
     `Unpaid: ${formatRupees(open.unpaidAmount)} (${open.readyCount} ${open.readyCount === 1 ? 'order' : 'orders'})`,
   ];
   if (open.toCheckCount) lines.push(`Payments to check: ${open.toCheckCount}`);

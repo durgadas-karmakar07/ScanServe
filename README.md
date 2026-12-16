@@ -174,7 +174,7 @@ If the API cannot reach MongoDB, check that your computer's IP address is allowe
 |---|---|
 | `VITE_API_URL` | Backend URL, e.g. `http://localhost:5000` |
 | `VITE_DEMO_MENU_URL` | Optional: where "Try the live demo" on the landing page goes. Empty means `/m/tiffin-table` on the same site; locally, use the live site's demo menu (the value in `.env.example`) |
-| `VITE_SUPPORT_WHATSAPP` | Optional, public: your support WhatsApp number with country code, digits only (e.g. `919812345678`). Shows the help, renew and forgot-password buttons; empty hides them |
+| `VITE_SUPPORT_EMAIL` | Optional, public: the customer service email for help, renewals and the Terms and Privacy pages; empty uses scanserve.official@gmail.com |
 
 Never commit `.env` files. Only `.env.example` (with empty values) belongs in the repository.
 

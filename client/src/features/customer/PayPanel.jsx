@@ -1,4 +1,4 @@
-import { Banknote, Copy, LoaderCircle, Smartphone } from 'lucide-react';
+import { Banknote, Copy, CreditCard, LoaderCircle, Smartphone } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import Alert from '../../components/ui/Alert.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -8,12 +8,17 @@ import { upiPayLink } from '../../lib/upi.js';
 
 const BUTTON_CLASSES =
   'inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-lg font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+// When Razorpay's Pay online is the main button, the direct UPI link is a second choice.
+const SECONDARY_LINK_CLASSES =
+  'inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full border border-border bg-surface px-6 text-lg font-semibold text-text hover:bg-surface-warm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
-// Pay after eating (PRD): shown once the order is ready. "Pay with UPI" opens the UPI app with
-// the café's UPI ID and the amount filled in; afterwards the customer taps "I've paid by UPI".
-// "Paying cash" is for paying at the counter. Both are trust-based: the owner sees the order
-// leave the unpaid list. onPaid(method) marks it paid and throws a plain-language Error if not.
-export default function PayPanel({ order, restaurant, onPaid }) {
+// Pay after eating (PRD): shown once the order is ready. When the café uses Razorpay, "Pay
+// online" comes first: Razorpay's page takes UPI, cards or net banking and Razorpay itself
+// confirms the payment (onPayOnline opens it). "Pay with UPI" opens the UPI app with the café's
+// UPI ID and the amount filled in; afterwards the customer taps "I've paid by UPI". "Paying
+// cash" is for paying at the counter. Those two are trust-based: the owner checks them.
+// onPaid(method) marks it paid and throws a plain-language Error if not.
+export default function PayPanel({ order, restaurant, onPaid, onPayOnline }) {
   const { showToast } = useToast();
   const [payingWith, setPayingWith] = useState(null);
   const [error, setError] = useState('');
@@ -35,7 +40,7 @@ export default function PayPanel({ order, restaurant, onPaid }) {
     setPayingWith(method);
     setError('');
     try {
-      await onPaid(method);
+      await (method === 'online' ? onPayOnline() : onPaid(method));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -64,7 +69,27 @@ export default function PayPanel({ order, restaurant, onPaid }) {
         {formatRupees(order.total)}
       </p>
 
-      <a href={upiLink} className={BUTTON_CLASSES}>
+      {restaurant.canPayOnline && (
+        <>
+          <Button aria-disabled={payingWith !== null || undefined} onClick={() => pay('online')}>
+            {payingWith === 'online' ? (
+              <LoaderCircle size={24} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <CreditCard size={24} aria-hidden="true" />
+            )}
+            Pay online (UPI, card)
+          </Button>
+          <p className="text-base text-text-muted">
+            Secure payment by Razorpay. It is confirmed by itself, nothing else to tap.
+          </p>
+          <p className="pt-2 font-semibold">Or pay the café directly:</p>
+        </>
+      )}
+
+      <a
+        href={upiLink}
+        className={restaurant.canPayOnline ? SECONDARY_LINK_CLASSES : BUTTON_CLASSES}
+      >
         <Smartphone size={24} aria-hidden="true" />
         Pay with UPI
       </a>

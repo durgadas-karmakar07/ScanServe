@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import InstallAppBanner from '../../components/InstallAppBanner.jsx';
 import Faq from './Faq.jsx';
 import HowItWorks from './HowItWorks.jsx';
 import LandingClosing from './LandingClosing.jsx';
@@ -23,6 +24,7 @@ export default function LandingPage() {
         <Faq />
       </main>
       <LandingClosing />
+      <InstallAppBanner />
     </>
   );
 }

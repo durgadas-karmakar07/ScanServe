@@ -56,9 +56,10 @@ export default function TermsPage() {
             taxes (such as GST) and your licences (such as FSSAI).
           </li>
           <li>
-            Customers pay you directly by UPI or cash. ScanServe never holds your money and is not
-            responsible for an unpaid order or a payment dispute; the Unpaid page helps you follow
-            them up.
+            Customers pay you directly by UPI or cash, or online through your own Razorpay account
+            if you connect one (Razorpay's terms and fees then apply, and Razorpay pays you).
+            ScanServe never holds your money and is not responsible for an unpaid order or a payment
+            dispute; the Unpaid page helps you follow them up.
           </li>
           <li>Only add photos and text you have the right to use.</li>
         </ul>
@@ -101,7 +102,7 @@ export default function TermsPage() {
       <LegalSection title="9. Changes, law and contact">
         <p>
           If we change these terms, we update the date at the top and tell café owners in the app or
-          on WhatsApp before the change applies. These terms follow the law of India, and courts in
+          by email before the change applies. These terms follow the law of India, and courts in
           Paschim Bardhaman, West Bengal, decide any dispute. Questions: <LegalContact />
         </p>
       </LegalSection>

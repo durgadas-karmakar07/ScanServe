@@ -70,6 +70,8 @@ const envSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]{40,50}$/, 'must be the private key from npm run push-keys')
     .optional(),
+  // Only the tests change this (they run a stand-in for Razorpay on this computer).
+  RAZORPAY_API_URL: z.url().default('https://api.razorpay.com/v1'),
   // Only the tests change this (they run a stand-in for Brevo on this computer).
   BREVO_API_URL: z.url().default('https://api.brevo.com/v3/smtp/email'),
 });

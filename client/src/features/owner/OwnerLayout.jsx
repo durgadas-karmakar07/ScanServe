@@ -3,7 +3,7 @@ import {
   ExternalLink,
   LayoutDashboard,
   LogOut,
-  MessageCircle,
+  Mail,
   QrCode,
   ReceiptIndianRupee,
   Settings,
@@ -13,10 +13,11 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { getOrderSummary } from '../../api/orders.js';
+import InstallAppBanner from '../../components/InstallAppBanner.jsx';
 import Wordmark from '../../components/Wordmark.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useSocket } from '../../hooks/useSocket.js';
-import { supportWhatsAppLink } from '../../lib/support.js';
+import { supportEmailLink } from '../../lib/support.js';
 import PlanBanner from './PlanBanner.jsx';
 
 // Order events often come in bursts (a Ready, then a Paid); wait this long after the last one
@@ -120,7 +121,8 @@ export default function OwnerLayout() {
 
   const countFor = (key) => (key && summary.data ? COUNTS[key](summary.data.open) : 0);
   const menuLink = `/m/${restaurant.slug}`;
-  const helpLink = supportWhatsAppLink(
+  const helpLink = supportEmailLink(
+    'ScanServe help',
     `Hi, I need help with ScanServe for my café ${restaurant.name} (${window.location.host}${menuLink}).`,
   );
 
@@ -188,12 +190,10 @@ export default function OwnerLayout() {
           {helpLink && (
             <a
               href={helpLink}
-              target="_blank"
-              rel="noopener noreferrer"
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full text-base font-semibold text-white/85 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
             >
-              <MessageCircle size={18} aria-hidden="true" />
-              Help on WhatsApp
+              <Mail size={18} aria-hidden="true" />
+              Email support
             </a>
           )}
           <button
@@ -281,6 +281,8 @@ export default function OwnerLayout() {
           })}
         </ul>
       </nav>
+      {/* Above the phone tabs; at the bottom right on desktop. */}
+      <InstallAppBanner className="bottom-20 lg:bottom-6 lg:left-auto lg:right-6 lg:mx-0" />
     </div>
   );
 }

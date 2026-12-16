@@ -63,6 +63,7 @@ function ownerReport(cafe, summary, dishes) {
     ['Orders', String(today.orders)],
     ['Money collected', money(today.paidAmount)],
     ['Cash / UPI', `${money(today.cashAmount)} / ${money(today.upiAmount)}`],
+    ...(today.onlineAmount ? [['Online (Razorpay)', money(today.onlineAmount)]] : []),
     ['Still unpaid', `${money(open.unpaidAmount)} (${ordersText(open.readyCount)})`],
   ];
   if (open.toCheckCount) {

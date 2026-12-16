@@ -119,6 +119,16 @@ export const resetCodeIpLimiter = rateLimit({
   message: rateLimitMessage('Too many codes from this network. Please wait an hour.'),
 });
 
+// Online payment (Razorpay): a phone may open a payment page or ask "is it paid?" a few times,
+// but not hammer Razorpay with the café's keys. Run after requireDevice.
+export const onlinePaymentLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: ONE_MINUTE,
+  limit: 15,
+  keyGenerator: (req) => `pay-online:${req.device.deviceId}`,
+  message: rateLimitMessage('Too many tries. Please wait a minute.'),
+});
+
 // New customer devices. Only new IDs count (a phone confirming its existing ID gets 200), and
 // the limit is generous because many phones in India share one mobile-network IP.
 export const deviceCreateLimiter = rateLimit({

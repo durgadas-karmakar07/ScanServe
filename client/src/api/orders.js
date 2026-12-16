@@ -75,3 +75,23 @@ export const checkPayment = (token, orderId, result) =>
 // Owner dashboard queue: orders waiting in the kitchen and ready but unpaid, oldest first.
 export const getOrderQueue = (token, options) =>
   request('/api/orders?status=new,ready', { token, ...options });
+
+// ---- Online payment through the café's Razorpay ----
+
+// { url } of the Razorpay payment page, or { isPaid: true, order, restaurant }.
+export const payOnline = (orderId, deviceId) =>
+  request(`/api/public/orders/${encodeURIComponent(orderId)}/pay-online`, {
+    method: 'POST',
+    deviceId,
+  });
+
+// After coming back from Razorpay: { isPaid, order, restaurant }.
+export const checkOnlinePayment = (orderId, deviceId) =>
+  request(`/api/public/orders/${encodeURIComponent(orderId)}/check-online`, {
+    method: 'POST',
+    deviceId,
+  });
+
+// Owner: ask Razorpay about an order whose customer left before coming back: { isPaid, order }.
+export const checkOnlinePaymentAsOwner = (token, orderId) =>
+  request(`/api/orders/${encodeURIComponent(orderId)}/check-online`, { method: 'POST', token });

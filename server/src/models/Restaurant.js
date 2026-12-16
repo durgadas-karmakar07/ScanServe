@@ -28,6 +28,20 @@ const restaurantSchema = new mongoose.Schema(
     isSuspended: { type: Boolean, default: false },
     // The nightly report email to the owner (Settings switch).
     isDailyReportOn: { type: Boolean, default: true },
+    // The café's Google review link ("Rate us on Google" after paying). Empty: no button.
+    googleReviewUrl: { type: String, trim: true, maxlength: 300, default: '' },
+    // The café's own Razorpay account, for online payments that Razorpay confirms by itself.
+    // The key secret is stored sealed (utils/secretBox.js), never read by default and never
+    // sent to any screen. isEnabled: the owner offers "Pay online" to customers.
+    razorpay: {
+      type: {
+        keyId: { type: String, required: true },
+        keySecretSealed: { type: String, required: true, select: false },
+        isEnabled: { type: Boolean, default: true },
+        connectedAt: { type: Date, default: Date.now },
+      },
+      default: null,
+    },
     // Phones the owner blocked from ordering here (fake or prank orders), newest last, at most
     // MAX_BLOCKED_DEVICES. The device ID never leaves the server; the owner sees the name and
     // date and unblocks by the entry's own id.
@@ -60,6 +74,10 @@ restaurantSchema.methods.canTakeOrders = function canTakeOrders() {
   return this.isAcceptingOrders && this.isPlanActive();
 };
 
+restaurantSchema.methods.canPayOnline = function canPayOnline() {
+  return Boolean(this.razorpay?.keyId && this.razorpay.isEnabled);
+};
+
 // What customers see on the public menu: no UPI ID until they pay (step 1.7), no ids, and no
 // plan details (an ended plan simply looks like "not taking orders").
 restaurantSchema.methods.toCustomer = function toCustomer() {
@@ -82,6 +100,16 @@ restaurantSchema.methods.toPublic = function toPublic() {
     isAcceptingOrders: this.isAcceptingOrders,
     upiId: this.upiId,
     isDailyReportOn: this.isDailyReportOn,
+    googleReviewUrl: this.googleReviewUrl,
+    // Never the secret: only which key is connected and whether it is test or live.
+    razorpay: this.razorpay?.keyId
+      ? {
+          keyId: this.razorpay.keyId,
+          mode: this.razorpay.keyId.startsWith('rzp_live_') ? 'live' : 'test',
+          isEnabled: this.razorpay.isEnabled,
+          connectedAt: this.razorpay.connectedAt,
+        }
+      : null,
     plan: {
       endsAt: this.planEndsAt,
       isSuspended: this.isSuspended,

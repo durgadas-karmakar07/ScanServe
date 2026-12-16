@@ -15,7 +15,7 @@ The standards every change to ScanServe follows: libraries, code style, naming, 
 - TypeScript, Next.js, Redux / Zustand / MobX (use React Context + hooks)
 - UI kits: MUI, Bootstrap, Chakra, Ant Design, shadcn (we build small components with Tailwind)
 - `axios` (use the `fetch` wrapper in `client/src/api/client.js`), `moment` (use `Intl` / plain `Date`)
-- Firebase, Supabase, any payment gateway, any OTP/SMS service for customers (exception, 2026-12-13, with the developer's OK: owner "Forgot password" codes by email through Brevo's HTTPS API, called with `fetch`, no SDK)
+- Firebase, Supabase, any payment gateway (exception, 2026-12-16, with the developer's OK: each café may connect its OWN Razorpay account for optional "Pay online", called with `fetch`; ScanServe never holds money), any OTP/SMS service for customers (exception, 2026-12-13, with the developer's OK: owner "Forgot password" codes by email through Brevo's HTTPS API, called with `fetch`, no SDK)
 - `express-async-handler` (Express 5 already catches errors from async handlers)
 
 Any new library needs the user's OK first. State what it does and why the current list is not enough.
@@ -111,7 +111,7 @@ Security is a hard requirement from Phase 1, not a later phase. Every change mus
 
 - No customer login, OTP or pickup code.
 - Staff do one tap per normal order (Ready). Do not add a "Preparing" step.
-- Payment is trust-based: no gateway, no screenshot upload, no auto-verification.
+- Payment is trust-based by default: UPI to the café's own ID or cash, no screenshot upload; the owner checks customer-marked payments. A café may instead offer "Pay online" through its own Razorpay account, where only Razorpay's answer (fetched by the server) marks an order paid.
 - Big text and big buttons; must work on a cheap Android phone.
 
 ## 7. Professional quality (UI, code and GitHub)
