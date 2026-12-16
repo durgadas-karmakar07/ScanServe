@@ -151,28 +151,42 @@ async function sendAdminReport(day) {
     ...asEmail(`ScanServe daily report · ${day}`, lines, 'Manage cafés on the admin page.'),
   };
   let sent = 0;
+  let failed = 0;
   for (const to of env.ADMIN_EMAILS) {
     try {
       await sendEmail({ to, ...email });
       sent += 1;
     } catch (err) {
+      failed += 1;
       console.error(`[daily reports] admin email not sent: ${err.message}`);
     }
   }
-  return sent;
+  return { sent, failed };
 }
 
-// The nightly job: runs once per business day, whatever triggers it how many times.
+// The nightly job: runs once per business day, whatever triggers it how many times. If every
+// email failed (for example Brevo refusing the server), the day is not marked done, so the job
+// can simply be run again once the problem is fixed.
 export async function runDailyReports() {
   if (!isEmailEnabled) return { status: 'email-not-configured' };
   const day = businessDate();
+  const runId = `daily-reports:${day}`;
   try {
-    await JobRun.create({ _id: `daily-reports:${day}` });
+    await JobRun.create({ _id: runId });
   } catch (err) {
     if (err.code === 11000) return { status: 'already-sent', day };
     throw err;
   }
   const owners = await sendOwnerReports(day);
-  const adminEmails = await sendAdminReport(day);
-  return { status: 'sent', day, ownerEmails: owners.sent, failed: owners.failed, adminEmails };
+  const admins = await sendAdminReport(day);
+  const failed = owners.failed + admins.failed;
+  const isNothingSent = owners.sent + admins.sent === 0;
+  if (failed > 0 && isNothingSent) await JobRun.deleteOne({ _id: runId });
+  return {
+    status: failed > 0 && isNothingSent ? 'failed' : 'sent',
+    day,
+    ownerEmails: owners.sent,
+    adminEmails: admins.sent,
+    failed,
+  };
 }

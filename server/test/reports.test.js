@@ -108,3 +108,29 @@ test('café names are escaped in the email HTML', async () => {
   assert.ok(mail.htmlContent.includes('Cafe &lt;b&gt;Bold&lt;/b&gt;'));
   assert.ok(!mail.htmlContent.includes('<b>Bold</b>'));
 });
+
+test('when Brevo refuses every email, the run is red and can be run again', async () => {
+  const cafe = await api.makeCafe('repf');
+  const device = await api.newDevice();
+  const { id } = (await api.placeOrder(cafe, device)).data.order;
+  await api.call(`/api/orders/${id}/ready`, { method: 'PATCH', token: cafe.token });
+
+  const { JobRun } = await import('../src/models/JobRun.js');
+  const { businessDate } = await import('../src/services/counter.service.js');
+  const runId = `daily-reports:${businessDate()}`;
+  await JobRun.deleteOne({ _id: runId });
+
+  fakeBrevo.refuse = true;
+  const refused = await runJob();
+  assert.equal(refused.status, 502, 'GitHub shows the run as failed');
+  assert.equal(refused.data.status, 'failed');
+  assert.ok(refused.data.failed > 0);
+  assert.equal(await JobRun.exists({ _id: runId }), null, 'the day is not marked done');
+
+  fakeBrevo.refuse = false;
+  const retried = await runJob();
+  assert.equal(retried.status, 200);
+  assert.equal(retried.data.status, 'sent');
+  assert.ok(fakeBrevo.inbox.some((mail) => mail.to[0].email === cafe.email));
+  await JobRun.deleteOne({ _id: runId });
+});

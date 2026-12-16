@@ -15,9 +15,12 @@ export function requireJobSecret(req, res, next) {
   next();
 }
 
-// POST /api/jobs/daily-reports — the owners' nightly emails and the operator's report.
+// POST /api/jobs/daily-reports — the owners' nightly emails and the operator's report. Any
+// failed email answers 502, so the GitHub Actions run turns red (and GitHub emails the owner of
+// the repository) instead of looking fine; email not set up answers 503.
 export async function postDailyReports(req, res) {
   const result = await runDailyReports();
   console.info(`[daily reports] ${JSON.stringify(result)}`);
-  res.json(result);
+  const status = result.status === 'email-not-configured' ? 503 : result.failed > 0 ? 502 : 200;
+  res.status(status).json(result);
 }

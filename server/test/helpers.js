@@ -122,20 +122,26 @@ export function useApi(extraEnv = {}) {
 
 // A stand-in for Brevo's email API on this computer: it keeps what it is asked to send, so tests
 // can read emails without sending real ones. Start it before useApi and pass its url.
+// Set fake.refuse = true to answer like Brevo blocking the server (HTTP 401, nothing kept).
 export async function startFakeBrevo() {
   const inbox = [];
+  const fake = { inbox, refuse: false };
   const server = http.createServer((req, res) => {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
+      if (fake.refuse) {
+        res
+          .writeHead(401, { 'content-type': 'application/json' })
+          .end('{"message":"We have detected you are using an unrecognised IP address"}');
+        return;
+      }
       inbox.push({ apiKey: req.headers['api-key'], ...JSON.parse(body) });
       res.writeHead(201, { 'content-type': 'application/json' }).end('{"messageId":"test"}');
     });
   });
   await new Promise((resolve) => server.listen(0, resolve));
-  return {
-    inbox,
-    url: `http://localhost:${server.address().port}/v3/smtp/email`,
-    close: () => server.close(),
-  };
+  fake.url = `http://localhost:${server.address().port}/v3/smtp/email`;
+  fake.close = () => server.close();
+  return fake;
 }
