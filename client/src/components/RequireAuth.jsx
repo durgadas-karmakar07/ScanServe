@@ -4,12 +4,22 @@ import { useAuth } from '../hooks/useAuth.js';
 import Alert from './ui/Alert.jsx';
 import Button from './ui/Button.jsx';
 
-// Wraps owner-only routes: shows them when logged in, sends everyone else to the login page.
+// Pages a café can open while its ScanServe plan has ended: the Plan page (to pay) and, for the
+// ScanServe operator, the admin page. The server closes the rest too (402 PLAN_ENDED).
+const OPEN_WHEN_LOCKED = ['/owner/plan', '/owner/admin'];
+
+// Wraps owner-only routes: shows them when logged in, sends everyone else to the login page, and
+// a café whose plan has ended to the Plan page.
 export default function RequireAuth() {
-  const { status, error, retry } = useAuth();
+  const { status, error, retry, restaurant } = useAuth();
   const location = useLocation();
 
-  if (status === 'authenticated') return <Outlet />;
+  if (status === 'authenticated') {
+    if (!restaurant.plan.isActive && !OPEN_WHEN_LOCKED.includes(location.pathname)) {
+      return <Navigate to="/owner/plan" replace />;
+    }
+    return <Outlet />;
+  }
   if (status === 'anonymous') {
     return <Navigate to="/owner/login" replace state={{ from: location.pathname }} />;
   }

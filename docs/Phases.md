@@ -12,6 +12,8 @@ Every phase ends with the same two steps: the security check (`Rules.md` section
 | 4 | Languages & PWA | Works in Hindi, Bengali and English and feels like an app | 1 week |
 | 5 | Extras & real-café test | Khata, counter TV, polish, one real day in a café | 1 week |
 
+**Outside the phases (selling ScanServe, with the developer's OK):** sign-up with a 30-day free trial, admin page, password reset by email, nightly reports (2026-12-12/13), and paid plans after the trial through ScanServe's own Razorpay account, with a locked owner area until the café pays, reminder emails, receipts, and Pricing and Refund policy pages (2026-12-17).
+
 ---
 
 ## Phase 1 — MVP: order loop + pay after eating

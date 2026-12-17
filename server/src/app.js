@@ -6,6 +6,7 @@ import { apiLimiter } from './middleware/rateLimit.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 import adminRoutes from './routes/admin.routes.js';
 import authRoutes from './routes/auth.routes.js';
+import billingRoutes from './routes/billing.routes.js';
 import deviceRoutes from './routes/device.routes.js';
 import healthRoutes from './routes/health.routes.js';
 import jobRoutes from './routes/jobs.routes.js';
@@ -38,6 +39,7 @@ app.use('/api/uploads', uploadRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/billing', billingRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/push', pushRoutes);
 

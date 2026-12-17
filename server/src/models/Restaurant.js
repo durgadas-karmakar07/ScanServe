@@ -26,6 +26,12 @@ const restaurantSchema = new mongoose.Schema(
     planEndsAt: { type: Date, default: null },
     // Paused by the admin (for example, not paid): same effect as a plan that ended.
     isSuspended: { type: Boolean, default: false },
+    // The last plan reminder emailed to the owner, for which end date: stage 1 = a week left,
+    // 2 = a day left, 3 = ended. A new end date (a payment) starts the reminders again.
+    planReminder: {
+      type: { endsAt: { type: Date, required: true }, stage: { type: Number, required: true } },
+      default: null,
+    },
     // The nightly report email to the owner (Settings switch).
     isDailyReportOn: { type: Boolean, default: true },
     // The café's Google review link ("Rate us on Google" after paying). Empty: no button.
@@ -74,8 +80,10 @@ restaurantSchema.methods.canTakeOrders = function canTakeOrders() {
   return this.isAcceptingOrders && this.isPlanActive();
 };
 
+// Live Razorpay keys only: test keys (no real money) saved before they were refused never offer
+// "Pay online" to customers.
 restaurantSchema.methods.canPayOnline = function canPayOnline() {
-  return Boolean(this.razorpay?.keyId && this.razorpay.isEnabled);
+  return Boolean(this.razorpay?.keyId?.startsWith('rzp_live_') && this.razorpay.isEnabled);
 };
 
 // What customers see on the public menu: no UPI ID until they pay (step 1.7), no ids, and no

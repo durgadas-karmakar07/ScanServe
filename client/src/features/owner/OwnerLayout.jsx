@@ -1,5 +1,6 @@
 import {
   ChefHat,
+  CreditCard,
   ExternalLink,
   LayoutDashboard,
   LogOut,
@@ -53,7 +54,16 @@ const NAV = [
   { to: '/owner/menu', label: 'Menu', Icon: UtensilsCrossed, isTab: true },
   { to: '/owner/qr', label: 'QR poster', Icon: QrCode, isTab: false },
   { to: '/owner/settings', label: 'Settings', Icon: Settings, isTab: true },
-  { to: '/owner/admin', label: 'Admin', Icon: ShieldCheck, isTab: false, isAdminOnly: true },
+  // Phones reach the Plan page from Settings and from the plan reminder at the top.
+  { to: '/owner/plan', label: 'Plan', Icon: CreditCard, isTab: false, isOpenWhenLocked: true },
+  {
+    to: '/owner/admin',
+    label: 'Admin',
+    Icon: ShieldCheck,
+    isTab: false,
+    isAdminOnly: true,
+    isOpenWhenLocked: true,
+  },
 ];
 
 function CafeMark({ restaurant, className }) {
@@ -82,6 +92,12 @@ function CafeMark({ restaurant, className }) {
 // tick that changes on every live event, to the page inside (Outlet context).
 export default function OwnerLayout() {
   const { restaurant, staff, logout, token, withAuth } = useAuth();
+  // The plan ended: only the Plan page (and the admin page) are open, so there are no live
+  // counts to load and no phone tabs to show.
+  const isLocked = !restaurant.plan.isActive;
+  const navItems = NAV.filter(
+    (item) => (!item.isAdminOnly || staff.isAdmin) && (!isLocked || item.isOpenWhenLocked),
+  );
   // The last numbers stay on screen when a refresh fails; the error is shown next to them.
   const [summary, setSummary] = useState({ data: null, error: null });
   const [liveTick, setLiveTick] = useState(0);
@@ -93,7 +109,7 @@ export default function OwnerLayout() {
   }, [refreshNow]);
   useEffect(() => () => clearTimeout(refreshTimer.current), []);
 
-  useSocket(token ? { token } : null, {
+  useSocket(token && !isLocked ? { token } : null, {
     // Events may have been missed while disconnected, so load again on every (re)connect.
     onConnect: refreshSoon,
     // The login is no longer valid: the next request answers 401, which logs out.
@@ -106,6 +122,7 @@ export default function OwnerLayout() {
   });
 
   useEffect(() => {
+    if (isLocked) return undefined;
     const controller = new AbortController();
     withAuth(getOrderSummary, { signal: controller.signal })
       .then((data) => {
@@ -117,7 +134,7 @@ export default function OwnerLayout() {
         setSummary((current) => ({ ...current, error: err }));
       });
     return () => controller.abort();
-  }, [withAuth, liveTick]);
+  }, [withAuth, liveTick, isLocked]);
 
   const countFor = (key) => (key && summary.data ? COUNTS[key](summary.data.open) : 0);
   const menuLink = `/m/${restaurant.slug}`;
@@ -133,43 +150,41 @@ export default function OwnerLayout() {
         <p className="mt-9 mb-2 px-3 text-eyebrow font-semibold text-white/55 uppercase">Manage</p>
         <nav aria-label="Owner sections">
           <ul className="flex flex-col gap-1">
-            {NAV.filter((item) => !item.isAdminOnly || staff.isAdmin).map(
-              ({ to, label, Icon, badge }) => {
-                const count = countFor(badge);
-                return (
-                  <li key={to}>
-                    <NavLink
-                      to={to}
-                      className={({ isActive }) =>
-                        `flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <Icon
-                            size={22}
-                            aria-hidden="true"
-                            className={isActive ? 'text-accent-on-night' : undefined}
-                          />
-                          <span className="flex-1">{label}</span>
-                          {count > 0 && (
-                            <>
-                              <span
-                                aria-hidden="true"
-                                className="min-w-7 rounded-full bg-accent px-2 text-center text-sm leading-6 text-white tabular-nums"
-                              >
-                                {count}
-                              </span>
-                              <span className="sr-only">, {BADGE_TEXT[badge](count)}</span>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </NavLink>
-                  </li>
-                );
-              },
-            )}
+            {navItems.map(({ to, label, Icon, badge }) => {
+              const count = countFor(badge);
+              return (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    className={({ isActive }) =>
+                      `flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white ${isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:bg-white/5 hover:text-white'}`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <Icon
+                          size={22}
+                          aria-hidden="true"
+                          className={isActive ? 'text-accent-on-night' : undefined}
+                        />
+                        <span className="flex-1">{label}</span>
+                        {count > 0 && (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="min-w-7 rounded-full bg-accent px-2 text-center text-sm leading-6 text-white tabular-nums"
+                            >
+                              {count}
+                            </span>
+                            <span className="sr-only">, {BADGE_TEXT[badge](count)}</span>
+                          </>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              );
+            })}
           </ul>
         </nav>
 
@@ -236,53 +251,55 @@ export default function OwnerLayout() {
         </main>
       </div>
 
-      <nav
-        aria-label="Owner sections"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur print:hidden lg:hidden"
-      >
-        <ul className="grid grid-cols-5">
-          {NAV.filter((item) => item.isTab).map(({ to, label, Icon, badge }) => {
-            const count = countFor(badge);
-            return (
-              <li key={to}>
-                <NavLink
-                  to={to}
-                  className={({ isActive }) =>
-                    `relative flex min-h-16 flex-col items-center justify-center gap-1 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${isActive ? 'text-primary' : 'text-text-muted hover:text-text'}`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      {/* The current tab is marked by a bar as well as by colour */}
-                      {isActive && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-primary"
-                        />
-                      )}
-                      <span className="relative">
-                        <Icon size={24} aria-hidden="true" />
-                        {count > 0 && (
+      {/* While the plan has ended there is only the Plan page, so no tabs. */}
+      {!isLocked && (
+        <nav
+          aria-label="Owner sections"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur print:hidden lg:hidden"
+        >
+          <ul className="grid grid-cols-5">
+            {NAV.filter((item) => item.isTab).map(({ to, label, Icon, badge }) => {
+              const count = countFor(badge);
+              return (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    className={({ isActive }) =>
+                      `relative flex min-h-16 flex-col items-center justify-center gap-1 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${isActive ? 'text-primary' : 'text-text-muted hover:text-text'}`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        {/* The current tab is marked by a bar as well as by colour */}
+                        {isActive && (
                           <span
                             aria-hidden="true"
-                            className="absolute -top-1.5 -right-3 min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 text-white tabular-nums"
-                          >
-                            {count}
-                          </span>
+                            className="absolute inset-x-4 top-0 h-[3px] rounded-b-full bg-primary"
+                          />
                         )}
-                      </span>
-                      {label}
-                      {count > 0 && <span className="sr-only">, {BADGE_TEXT[badge](count)}</span>}
-                    </>
-                  )}
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      {/* Above the phone tabs; at the bottom right on desktop. */}
-      <InstallAppBanner className="bottom-20 lg:bottom-6 lg:left-auto lg:right-6 lg:mx-0" />
+                        <span className="relative">
+                          <Icon size={24} aria-hidden="true" />
+                          {count > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -top-1.5 -right-3 min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 text-white tabular-nums"
+                            >
+                              {count}
+                            </span>
+                          )}
+                        </span>
+                        {label}
+                        {count > 0 && <span className="sr-only">, {BADGE_TEXT[badge](count)}</span>}
+                      </>
+                    )}
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+      <InstallAppBanner />
     </div>
   );
 }

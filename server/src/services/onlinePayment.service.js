@@ -131,7 +131,7 @@ export async function startOnlinePayment({ orderId, deviceId }) {
     throw new AppError(409, 'NOT_READY', 'You can pay once your order is ready.');
   }
   const cafe = await cafeWithKeys(order.restaurantId);
-  if (!cafe || !cafe.restaurant.razorpay.isEnabled) {
+  if (!cafe || !cafe.restaurant.canPayOnline()) {
     throw new AppError(409, 'ONLINE_PAYMENT_OFF', 'This café does not take online payment.');
   }
 

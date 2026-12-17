@@ -2,8 +2,9 @@ import { env } from '../config/env.js';
 
 const TIMEOUT_MS = 15_000;
 
-// A small client for the Razorpay API, called with each café's own keys (the money goes to the
-// café's own Razorpay account; ScanServe never holds it). fetch over HTTPS, no SDK.
+// A small client for the Razorpay API, fetch over HTTPS, no SDK. Called with a café's own keys
+// for its customers' orders (that money goes to the café; ScanServe never holds it), and with
+// ScanServe's own keys for cafés paying their plan (billing.service.js).
 async function call(keys, method, path, body) {
   const auth = Buffer.from(`${keys.keyId}:${keys.keySecret}`).toString('base64');
   let response;
@@ -37,10 +38,11 @@ export async function checkKeys(keys) {
   await call(keys, 'GET', '/payments?count=1');
 }
 
-// A Razorpay-hosted payment page for one order (UPI, cards, net banking, wallets).
+// A Razorpay-hosted payment page (UPI, cards, net banking, wallets). customer (optional):
+// { name, email } to fill in Razorpay's form; Razorpay is told not to send the link itself.
 export function createPaymentLink(
   keys,
-  { amountPaise, referenceId, description, callbackUrl, expireBy },
+  { amountPaise, referenceId, description, callbackUrl, expireBy, customer },
 ) {
   return call(keys, 'POST', '/payment_links', {
     amount: amountPaise,
@@ -49,6 +51,7 @@ export function createPaymentLink(
     reference_id: referenceId,
     description,
     expire_by: expireBy,
+    ...(customer ? { customer } : {}),
     notify: { sms: false, email: false },
     reminder_enable: false,
     callback_url: callbackUrl,

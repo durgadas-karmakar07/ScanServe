@@ -36,15 +36,23 @@ export default function TermsPage() {
             to start.
           </li>
           <li>
-            After the trial, ScanServe costs the fee we agree with you, paid in advance for a month
-            or a year.
+            After the trial, you pay in advance for 1, 3, 6 or 12 months at the prices on the{' '}
+            <Link to="/pricing" className="font-semibold text-primary underline">
+              Pricing
+            </Link>{' '}
+            page, through Razorpay. Nothing renews or is charged automatically.
           </li>
           <li>
-            If the plan ends or is not paid, customers can still see your menu but cannot order.
-            Your menu and orders are kept, and ordering starts again as soon as you renew.
+            If the plan ends or is not paid, customers can still see your menu but cannot order, and
+            your owner area shows only the Plan page. Your menu and orders are kept, and everything
+            opens again as soon as the payment is confirmed.
           </li>
           <li>
-            Fees already paid are not refunded for a part of a month, unless the law says otherwise.
+            Refunds follow the{' '}
+            <Link to="/refund-policy" className="font-semibold text-primary underline">
+              Refund and cancellation policy
+            </Link>
+            .
           </li>
         </ul>
       </LegalSection>

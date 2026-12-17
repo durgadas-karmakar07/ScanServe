@@ -33,6 +33,9 @@ export default function LandingHeader() {
               {label}
             </a>
           ))}
+          <Link to="/pricing" className={LINK_CLASS}>
+            Pricing
+          </Link>
         </nav>
         <div className="flex items-center gap-1">
           {!entry.isOwner && (

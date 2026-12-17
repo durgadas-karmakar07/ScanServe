@@ -70,6 +70,20 @@ const envSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]{40,50}$/, 'must be the private key from npm run push-keys')
     .optional(),
+  // ScanServe's own Razorpay account: cafés pay for their plan here after the free trial. Live
+  // keys only, never test keys. Optional, both or none: without them the Plan page says online
+  // payment is not set up yet.
+  BILLING_RAZORPAY_KEY_ID: z
+    .string()
+    .regex(
+      /^rzp_live_[A-Za-z0-9]{8,30}$/,
+      'must be a live Key ID (starts with rzp_live_); test keys are not accepted',
+    )
+    .optional(),
+  BILLING_RAZORPAY_KEY_SECRET: z
+    .string()
+    .regex(/^[A-Za-z0-9]{10,64}$/, 'must be the Key Secret exactly as Razorpay shows it')
+    .optional(),
   // Only the tests change this (they run a stand-in for Razorpay on this computer).
   RAZORPAY_API_URL: z.url().default('https://api.razorpay.com/v1'),
   // Only the tests change this (they run a stand-in for Brevo on this computer).
@@ -79,6 +93,7 @@ const envSchema = z.object({
 const CLOUDINARY_KEYS = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
 const MAIL_KEYS = ['BREVO_API_KEY', 'MAIL_FROM_EMAIL'];
 const PUSH_KEYS = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY'];
+const BILLING_KEYS = ['BILLING_RAZORPAY_KEY_ID', 'BILLING_RAZORPAY_KEY_SECRET'];
 
 // Treat blank lines like `PORT=` as "not set" so defaults apply instead of empty strings.
 const rawEnv = Object.fromEntries(
@@ -106,6 +121,13 @@ const result = envSchema
       return setCount === 0 || setCount === PUSH_KEYS.length;
     },
     { error: 'set both VAPID_* keys, or neither', path: ['VAPID_*'] },
+  )
+  .refine(
+    (values) => {
+      const setCount = BILLING_KEYS.filter((key) => values[key]).length;
+      return setCount === 0 || setCount === BILLING_KEYS.length;
+    },
+    { error: 'set both BILLING_RAZORPAY_* keys, or neither', path: ['BILLING_RAZORPAY_*'] },
   )
   .safeParse(rawEnv);
 

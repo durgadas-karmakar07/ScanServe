@@ -5,6 +5,7 @@ import {
   listMenu,
   updateMenuItem,
 } from '../controllers/menu.controller.js';
+import { requireActivePlan } from '../middleware/requireActivePlan.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
 import { idParamsSchema } from '../validators/common.js';
@@ -12,7 +13,8 @@ import { createMenuItemSchema, updateMenuItemSchema } from '../validators/menu.v
 
 const router = Router();
 
-router.use(requireAuth);
+// A café whose plan ended is locked until it pays (requireActivePlan).
+router.use(requireAuth, requireActivePlan);
 router.get('/', listMenu);
 router.post('/', validate({ body: createMenuItemSchema }), createMenuItem);
 router.patch(

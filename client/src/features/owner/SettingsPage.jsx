@@ -229,7 +229,8 @@ export default function SettingsPage() {
               <LogOut size={24} aria-hidden="true" />
               Log out everywhere
             </Button>
-            {/* Phones have no sidebar, so the admin page is reached from here. */}
+            {/* Phones have no sidebar, so the Plan and admin pages are reached from here. */}
+            <LinkButton to="/owner/plan">Your ScanServe plan</LinkButton>
             {staff.isAdmin && <LinkButton to="/owner/admin">Open the admin page</LinkButton>}
             {helpLink && <LinkButton href={helpLink}>Email support</LinkButton>}
           </Card>

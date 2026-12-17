@@ -44,6 +44,8 @@ It is built for real tiny cafés, starting with one in Durgapur, West Bengal.
 | Owner's unpaid list, updated live | 1 | Done |
 | Owner dashboard: today's orders and money (cash / UPI), live order queue, kitchen and unpaid counts | 1 | Done |
 | Landing page at the site root: how it works, features, FAQ, live demo menu | — | Done |
+| 30-day free trial, then paid plans (1, 3, 6 or 12 months) through Razorpay, with reminder emails and receipts; the café is locked until it pays | — | Done |
+| Pricing and Refund policy pages | — | Done |
 | Voice kitchen: orders read aloud, customer names called | 2 | Planned |
 | Daily hisab (accounts): past days, top dishes, charts, WhatsApp share (today's numbers are already on the dashboard) | 3 | Planned |
 | Hindi, Bengali and English, installable PWA, push notifications | 4 | Planned |
@@ -167,6 +169,7 @@ If the API cannot reach MongoDB, check that your computer's IP address is allowe
 | `BREVO_API_KEY`, `MAIL_FROM_EMAIL` | Optional, both or neither: a [Brevo](https://www.brevo.com/) API key and a sender verified in Brevo, for "Forgot password" codes by email |
 | `JOB_SECRET` | Optional: 32+ random characters; the nightly reports job (GitHub Actions secret of the same name) must send it |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Optional, both or neither: keys for new-order alerts on owners' phones; make them with `npm run push-keys` |
+| `BILLING_RAZORPAY_KEY_ID`, `BILLING_RAZORPAY_KEY_SECRET` | Optional, both or neither: the **live** API keys of the Razorpay account that receives plan payments (Razorpay Dashboard → Account & Settings → API Keys). Test keys are refused |
 
 **client/.env**
 
@@ -190,7 +193,7 @@ npm run restore -- backups/<folder> --ask        # restores into an EMPTY databa
 
 ### Tests
 
-Run from `server/`: `npm test`. The API tests (login, orders and prices, payments, plans and admin, limits) start the app against the database in `server/.env` and delete every test café they create.
+Run from `server/`: `npm test`. The API tests (login, orders and prices, payments, plans and billing, admin, limits) start the app against the database in `server/.env` and delete every test café they create.
 
 ## Project structure
 

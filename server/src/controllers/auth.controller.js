@@ -6,12 +6,14 @@ import {
   requestPasswordReset,
   resetPassword,
 } from '../services/passwordReset.service.js';
+import { notifySignup } from '../services/notify.service.js';
 import { disconnectKitchen } from '../socket/emit.js';
 import { AppError } from '../utils/AppError.js';
 
 export async function register(req, res) {
   const session = await registerOwner(req.valid.body);
   res.status(201).json(session);
+  notifySignup(session);
 }
 
 export async function login(req, res) {

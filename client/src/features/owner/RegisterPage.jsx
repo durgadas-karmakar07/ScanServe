@@ -7,6 +7,8 @@ import Input from '../../components/ui/Input.jsx';
 import PasswordInput from '../../components/ui/PasswordInput.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useFocusFirstError } from '../../hooks/useFocusFirstError.js';
+import { formatRupees } from '../../lib/format.js';
+import { MONTHLY_PRICE, TRIAL_DAYS } from '../../lib/plans.js';
 import { slugify } from '../../lib/slug.js';
 import AuthLayout, { AUTH_LINK_CLASS } from './AuthLayout.jsx';
 
@@ -146,7 +148,12 @@ export default function RegisterPage() {
           error={fieldErrors.password}
         />
         <p className="text-base text-text-muted">
-          Free for 30 days, no payment details needed. By creating a café you accept the{' '}
+          Free for {TRIAL_DAYS} days, no payment details needed; then from{' '}
+          {formatRupees(MONTHLY_PRICE)} a month (
+          <Link to="/pricing" className={AUTH_LINK_CLASS}>
+            Pricing
+          </Link>
+          ). By creating a café you accept the{' '}
           <Link to="/terms" className={AUTH_LINK_CLASS}>
             Terms
           </Link>{' '}

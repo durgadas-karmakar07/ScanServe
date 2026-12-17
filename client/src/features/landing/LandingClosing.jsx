@@ -21,10 +21,12 @@ export default function LandingClosing() {
   const footerLinks = [
     { to: entry.to, label: entry.label },
     { href: DEMO_MENU_URL, label: 'Live demo' },
+    { to: '/pricing', label: 'Pricing' },
     ...(entry.isOwner ? [] : [{ to: '/owner/login', label: 'Owner log in' }]),
     ...(contactLink ? [{ href: contactLink, label: 'Contact us' }] : []),
     { to: '/terms', label: 'Terms' },
     { to: '/privacy', label: 'Privacy' },
+    { to: '/refund-policy', label: 'Refunds' },
   ];
 
   return (

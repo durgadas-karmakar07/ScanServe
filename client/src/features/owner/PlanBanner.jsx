@@ -1,6 +1,6 @@
-import { CircleAlert, KeyRound, Mail } from 'lucide-react';
+import { CircleAlert, CreditCard, KeyRound, Mail } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useAuth } from '../../hooks/useAuth.js';
 import { formatDate } from '../../lib/format.js';
 import { supportEmailLink } from '../../lib/support.js';
@@ -24,13 +24,14 @@ function planMessage(plan, now) {
       tone: 'danger',
       text: 'Your café is paused by ScanServe. Customers can see your menu but cannot order.',
       action: 'Email ScanServe',
+      isEmail: true,
     };
   }
   if (!plan.isActive) {
     return {
       tone: 'danger',
       text: `Your ScanServe plan ended on ${formatDate(plan.endsAt)}. Customers can see your menu but cannot order until you renew.`,
-      action: 'Email us to renew',
+      action: 'Choose a plan',
     };
   }
   if (!plan.endsAt) return null;
@@ -39,7 +40,7 @@ function planMessage(plan, now) {
   return {
     tone: 'warning',
     text: `Your ScanServe plan ends ${daysLeft <= 1 ? 'tomorrow' : `in ${daysLeft} days`}, on ${formatDate(plan.endsAt)}. Renew to keep taking orders.`,
-    action: 'Email us to renew',
+    action: 'Choose a plan',
   };
 }
 
@@ -47,11 +48,14 @@ function planMessage(plan, now) {
 // longer order, and a nudge to replace a temporary password from the admin.
 export default function PlanBanner() {
   const { staff, restaurant } = useAuth();
+  const { pathname } = useLocation();
   const [now] = useState(() => Date.now());
-  const message = restaurant.plan ? planMessage(restaurant.plan, now) : null;
+  // The Plan page says all of this itself.
+  const message =
+    restaurant.plan && pathname !== '/owner/plan' ? planMessage(restaurant.plan, now) : null;
   const contactLink = supportEmailLink(
-    `Renew ScanServe: ${restaurant.name}`,
-    `Hi, I want to renew ScanServe for my café ${restaurant.name} (${window.location.host}/m/${restaurant.slug}).`,
+    `ScanServe: ${restaurant.name} is paused`,
+    `Hi, my café ${restaurant.name} (${window.location.host}/m/${restaurant.slug}) is paused on ScanServe.`,
   );
 
   return (
@@ -76,11 +80,16 @@ export default function PlanBanner() {
             <CircleAlert size={24} className="mt-0.5 shrink-0" aria-hidden="true" />
             {message.text}
           </p>
-          {contactLink && (
+          {message.isEmail ? (
             <a href={contactLink} className={LINK_CLASS}>
               <Mail size={20} aria-hidden="true" />
               {message.action}
             </a>
+          ) : (
+            <Link to="/owner/plan" className={LINK_CLASS}>
+              <CreditCard size={20} aria-hidden="true" />
+              {message.action}
+            </Link>
           )}
         </div>
       )}

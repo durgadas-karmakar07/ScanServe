@@ -2,43 +2,20 @@ import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { JobRun } from '../models/JobRun.js';
 import { Order } from '../models/Order.js';
+import { PlanPayment } from '../models/PlanPayment.js';
 import { Restaurant } from '../models/Restaurant.js';
 import { Staff } from '../models/Staff.js';
+import { asEmail } from '../utils/emailLayout.js';
 import { isEmailEnabled, sendEmail } from '../utils/mailer.js';
 import { formatRupeesText } from '../utils/money.js';
+import { syncPendingPayments } from './billing.service.js';
 import { businessDate } from './counter.service.js';
+import { sendPlanReminders } from './planReminder.service.js';
 import { buildSummary } from './summary.service.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const money = formatRupeesText;
 const ordersText = (count) => `${count} ${count === 1 ? 'order' : 'orders'}`;
-
-// Café and dish names are typed by owners, so they are escaped before going into email HTML.
-const escapeHtml = (text) =>
-  String(text).replace(
-    /[&<>"']/g,
-    (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
-  );
-
-// Lines of "label: value" as plain text and as a simple HTML table.
-function asEmail(title, lines, footer) {
-  const text = [title, '', ...lines.map(([label, value]) => `${label}: ${value}`), '', footer]
-    .filter((line) => line !== undefined)
-    .join('\n');
-  const rows = lines
-    .map(
-      ([label, value]) =>
-        `<tr><td style="padding:6px 16px 6px 0;color:#6b5f57">${escapeHtml(label)}</td>` +
-        `<td style="padding:6px 0;font-weight:bold">${escapeHtml(value)}</td></tr>`,
-    )
-    .join('');
-  const html =
-    '<div style="font-family:Arial,sans-serif;font-size:16px;color:#1c1714">' +
-    `<p style="font-size:20px;font-weight:bold">${escapeHtml(title)}</p>` +
-    `<table style="border-collapse:collapse">${rows}</table>` +
-    `<p style="color:#6b5f57;font-size:14px">${escapeHtml(footer)}</p></div>`;
-  return { text, html };
-}
 
 // The three dishes ordered most today (cancelled orders left out).
 async function topDishes(restaurantId, day) {
@@ -119,9 +96,12 @@ async function sendAdminReport(day) {
   if (env.ADMIN_EMAILS.length === 0) return 0;
   const now = Date.now();
   const since = new Date(now - DAY_MS);
-  const [cafes, ordersToday] = await Promise.all([
+  const [cafes, ordersToday, planPayments] = await Promise.all([
     Restaurant.find().select('name slug createdAt planEndsAt isSuspended'),
     Order.countDocuments({ businessDate: day, status: mongoose.trusted({ $ne: 'cancelled' }) }),
+    PlanPayment.find({ status: 'paid', paidAt: mongoose.trusted({ $gte: since }) }).select(
+      'amount',
+    ),
   ]);
   const newCafes = cafes.filter((cafe) => cafe.createdAt >= since);
   const owners = await Staff.find({
@@ -132,6 +112,7 @@ async function sendAdminReport(day) {
       cafe.isPlanActive() && cafe.planEndsAt && cafe.planEndsAt.getTime() - now < 3 * DAY_MS,
   );
   const stopped = cafes.filter((cafe) => !cafe.isPlanActive());
+  const planIncome = planPayments.reduce((total, payment) => total + payment.amount, 0);
 
   const lines = [
     ['New cafés today', String(newCafes.length)],
@@ -144,6 +125,7 @@ async function sendAdminReport(day) {
     }),
     ['All cafés', String(cafes.length)],
     ['Orders today (all cafés)', String(ordersToday)],
+    ['Plan payments today', `${planPayments.length} · ${money(planIncome)}`],
     ['Plans ending within 3 days', endingSoon.map((cafe) => cafe.name).join(', ') || 'none'],
     ['Ended or paused', String(stopped.length)],
   ];
@@ -178,15 +160,19 @@ export async function runDailyReports() {
     if (err.code === 11000) return { status: 'already-sent', day };
     throw err;
   }
+  // Payments made by owners who never came back from Razorpay are added before the reports.
+  await syncPendingPayments();
   const owners = await sendOwnerReports(day);
+  const reminders = await sendPlanReminders();
   const admins = await sendAdminReport(day);
-  const failed = owners.failed + admins.failed;
-  const isNothingSent = owners.sent + admins.sent === 0;
+  const failed = owners.failed + reminders.failed + admins.failed;
+  const isNothingSent = owners.sent + reminders.sent + admins.sent === 0;
   if (failed > 0 && isNothingSent) await JobRun.deleteOne({ _id: runId });
   return {
     status: failed > 0 && isNothingSent ? 'failed' : 'sent',
     day,
     ownerEmails: owners.sent,
+    reminderEmails: reminders.sent,
     adminEmails: admins.sent,
     failed,
   };

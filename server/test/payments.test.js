@@ -3,9 +3,10 @@ import http from 'node:http';
 import { test } from 'node:test';
 import { useApi } from './helpers.js';
 
-// A stand-in for Razorpay's API on this computer: it knows one test key pair, makes payment
-// links and lets a test mark them paid. No real money or Razorpay account is involved.
-const KEY_ID = 'rzp_test_StandInKey12345';
+// A stand-in for Razorpay's API on this computer: it knows one made-up key pair (shaped like
+// live keys, because only live keys are accepted), makes payment links and lets a test mark them
+// paid. No real money or Razorpay account is involved.
+const KEY_ID = 'rzp_live_StandInKey12345';
 const KEY_SECRET = 'StandInSecretValue123456';
 const links = new Map();
 let created = 0;
@@ -76,11 +77,20 @@ test('connecting checks the keys with Razorpay and never shows the secret again'
   assert.equal(wrong.status, 400);
   assert.ok(wrong.data.error.fields.keySecret);
 
+  // Test keys move no real money, so they are refused before Razorpay is asked.
+  const testKeys = await api.call('/api/restaurant/razorpay', {
+    method: 'PUT',
+    token: cafe.token,
+    body: { keyId: 'rzp_test_StandInKey12345', keySecret: KEY_SECRET },
+  });
+  assert.equal(testKeys.status, 400);
+  assert.match(testKeys.data.error.fields.keyId, /live/);
+
   const ok = await connect(cafe);
   assert.equal(ok.status, 200);
   assert.deepEqual(
     { keyId: ok.data.restaurant.razorpay.keyId, mode: ok.data.restaurant.razorpay.mode },
-    { keyId: KEY_ID, mode: 'test' },
+    { keyId: KEY_ID, mode: 'live' },
   );
   const me = await api.call('/api/auth/me', { token: cafe.token });
   assert.ok(!JSON.stringify(me.data).includes(KEY_SECRET), 'the secret never leaves the server');

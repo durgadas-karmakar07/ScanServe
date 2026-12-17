@@ -10,6 +10,7 @@ import {
   patchRazorpay,
   putRazorpay,
 } from '../controllers/onlinePayment.controller.js';
+import { requireActivePlan } from '../middleware/requireActivePlan.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { passwordChangeLimiter } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
@@ -19,7 +20,8 @@ import { updateRestaurantSchema } from '../validators/restaurant.validators.js';
 
 const router = Router();
 
-router.use(requireAuth);
+// A café whose plan ended is locked until it pays (requireActivePlan).
+router.use(requireAuth, requireActivePlan);
 router.patch('/', validate({ body: updateRestaurantSchema }), updateRestaurant);
 router.get('/setup', getSetupStatus);
 router.get('/blocked-phones', getBlockedPhones);

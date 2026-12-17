@@ -46,7 +46,7 @@ export default function OnlinePaymentsCard() {
     event.preventDefault();
     run(
       () => withAuth(connectRazorpay, keys),
-      (saved) => `Razorpay connected (${saved.razorpay.mode} mode)`,
+      () => 'Razorpay connected',
     );
   };
 
@@ -67,14 +67,15 @@ export default function OnlinePaymentsCard() {
         <>
           <p className="flex flex-wrap items-center gap-2">
             <span className="font-semibold break-all">{razorpay.keyId}</span>
-            <Badge tone={razorpay.mode === 'live' ? 'success' : 'info'}>
-              {razorpay.mode === 'live' ? 'Live' : 'Test mode'}
+            <Badge tone={razorpay.mode === 'live' ? 'success' : 'danger'}>
+              {razorpay.mode === 'live' ? 'Live' : 'Not working'}
             </Badge>
           </p>
+          {/* Test keys saved before they were refused: customers no longer see Pay online. */}
           {razorpay.mode === 'test' && (
-            <p className="text-base text-text-muted">
-              Test mode: no real money moves. Connect your live keys once Razorpay has approved your
-              account.
+            <p className="text-base text-danger">
+              These are test keys, which take no real money, so customers do not see Pay online.
+              Disconnect them and connect your live keys.
             </p>
           )}
           <Switch
@@ -123,7 +124,7 @@ export default function OnlinePaymentsCard() {
             id="razorpay-key-id"
             name="keyId"
             label="Key ID"
-            hint="Starts with rzp_test_ or rzp_live_"
+            hint="Your live Key ID, starting with rzp_live_ (test keys are not accepted)"
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}

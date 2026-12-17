@@ -102,6 +102,7 @@ scanserve/
 | `/` | Landing page: what ScanServe is, how an order flows, real screens, FAQ, and links to create a café, log in or open the live demo menu (static, no API calls except the saved-login check). With a saved owner login, "Create your café" becomes "Go to your café" → `/owner/overview` | Anyone |
 | `/health` | Setup check: can the app reach the API? | Anyone |
 | `/terms`, `/privacy` | Terms of use and Privacy policy in plain language (linked from the landing footer and the sign-up form; contact: the support email) | Anyone |
+| `/pricing`, `/refund-policy` | The plans after the free trial (from `lib/plans.js`, the same list the server charges) and the Refund and cancellation policy; linked from the landing header and footer, the legal pages and the sign-up form (Razorpay checks for these pages) | Anyone |
 | `/m/:slug` | Menu + cart | Customer |
 | `/m/:slug/order/:orderId` | Order status + pay | Customer |
 | `/owner/register`, `/owner/login` | Create café / log in | Owner |
@@ -111,6 +112,7 @@ scanserve/
 | `/owner/menu` | Menu editor: add, edit, delete dishes, sold-out switch | Owner |
 | `/owner/qr` | Printable QR poster for `<site>/m/<slug>` | Owner |
 | `/owner/settings` | Café name, UPI ID, taking orders on/off, change password (and a link to the admin page for admins) | Owner |
+| `/owner/plan` | The café's plan (free trial, paid until, or ended), the four plans with Pay buttons (Razorpay payment page), and "Payment received" after coming back. While the plan has ended, `RequireAuth` sends every other owner page and `/kitchen` here (the admin page stays open for admins) | Owner |
 | `/owner/admin` | Admin page: every café with its plan, owner and last 30 days of orders; +30 days, +1 year, remove end date, pause / resume, reset an owner's password | ScanServe operator (`ADMIN_EMAILS`) |
 | `/owner/unpaid` | Unpaid list: ready orders not paid yet, live, with Paid UPI / Paid cash | Owner |
 | `/kitchen` | Live kitchen board | Owner / cook (logged in on the kitchen device) |
@@ -118,7 +120,7 @@ scanserve/
 ## 5. Database schema (MongoDB, Mongoose)
 
 ```js
-Restaurant  { name, slug (unique), tagline, upiId, isAcceptingOrders: true, coverPhoto, logo, planEndsAt (null = no end), isSuspended: false, isDailyReportOn: true, googleReviewUrl, razorpay: { keyId, keySecretSealed (AES-256-GCM, select: false), isEnabled, connectedAt } | null, blockedDevices: [{ deviceId, name, blockedAt }] (max 100), createdAt }
+Restaurant  { name, slug (unique), tagline, upiId, isAcceptingOrders: true, coverPhoto, logo, planEndsAt (null = no end), isSuspended: false, planReminder: { endsAt, stage: 1 week | 2 day | 3 ended } | null, isDailyReportOn: true, googleReviewUrl, razorpay: { keyId, keySecretSealed (AES-256-GCM, select: false), isEnabled, connectedAt } | null, blockedDevices: [{ deviceId, name, blockedAt }] (max 100), createdAt }
 Staff       { restaurantId, name, email (unique), passwordHash (select: false), role: 'owner', tokenVersion: 0, hasTemporaryPassword: false }
 MenuItem    { restaurantId, name, description, category, price (integer ₹ 1–99999), isVeg, isAvailable: true, photo, sortOrder, createdAt, updatedAt }
 Photo       { publicId, version }   // Cloudinary id in scanserve/<NODE_ENV>/<restaurantId>/<dish|cover|logo>/; URLs are built when sending
@@ -137,12 +139,13 @@ Order       {
 }
 PushSubscription { restaurantId, staffId, endpoint (unique, a real browser push service only), keys: { p256dh, auth }, createdAt }   // max 20 per café
 JobRun { _id: 'daily-reports:YYYY-MM-DD', at (TTL 40 days) }   // a nightly job runs once per day
+PlanPayment { restaurantId, planId, amount (₹, from the server's price list), days, linkId (unique), url, expiresAt, status: 'pending' | 'paid' | 'expired', paymentId, paidAt, planEndsAt (after this payment), createdAt }   // a café paying ScanServe
 PasswordReset { staffId (unique), codeHash (HMAC-SHA256 with JWT_SECRET), attempts, expiresAt (TTL, 10 minutes) }
 DailyCounter { restaurantId, date: 'YYYY-MM-DD', lastNumber }   // unique (restaurantId, date)
 RateLimitCounter { _id: '<limit prefix><key>', hits, expiresAt }   // daily upload limits; TTL deletes it
 ```
 
-**Indexes:** `Restaurant.slug` unique, `Staff.email` unique, `Staff.restaurantId`, `MenuItem (restaurantId, sortOrder)`, `Device.deviceId` unique, `DailyCounter (restaurantId, date)` unique, `Order (restaurantId, status)`, `Order (restaurantId, status, paidAt)` (money collected today), `Order (restaurantId, paymentCheck)` (payments to check), `Order (deviceId, createdAt)`, `RateLimitCounter.expiresAt` TTL (expire at that time).
+**Indexes:** `Restaurant.slug` unique, `Staff.email` unique, `Staff.restaurantId`, `MenuItem (restaurantId, sortOrder)`, `Device.deviceId` unique, `DailyCounter (restaurantId, date)` unique, `Order (restaurantId, status)`, `Order (restaurantId, status, paidAt)` (money collected today), `Order (restaurantId, paymentCheck)` (payments to check), `Order (deviceId, createdAt)`, `RateLimitCounter.expiresAt` TTL (expire at that time), `PlanPayment (restaurantId, createdAt)`, `PlanPayment (status, createdAt)`, `PlanPayment.linkId` unique.
 
 **Order number:** `DailyCounter.findOneAndUpdate({ restaurantId, date }, { $inc: { lastNumber: 1 } }, { upsert: true, new: true })`. Business date uses the `Asia/Kolkata` time zone.
 
@@ -259,23 +262,25 @@ Each signature is for exactly one photo. It covers `allowed_formats=jpg,jpeg,png
 | PATCH | `/api/orders/:id/payment-check` | Owner | Owner checks a customer-marked payment: `received` / `missing` |
 | POST | `/api/auth/logout-all` | Owner | Log out everywhere: raises `tokenVersion`, cuts the café's kitchen sockets |
 | POST | `/api/auth/change-password` | Owner | Change password: new hash, raises `tokenVersion`, returns a new token for this device |
-| PUT, PATCH, DELETE | `/api/restaurant/razorpay` | Owner | Connect `{ keyId, keySecret }` (checked with Razorpay first; wrong keys `400 RAZORPAY_KEYS_INVALID`, counted like wrong passwords), turn "Pay online" on/off `{ isEnabled }`, or disconnect; the secret is sealed and never sent back |
+| PUT, PATCH, DELETE | `/api/restaurant/razorpay` | Owner | Connect `{ keyId, keySecret }` (live keys only: `rzp_test_` is refused with `400 VALIDATION_ERROR`; checked with Razorpay first; wrong keys `400 RAZORPAY_KEYS_INVALID`, counted like wrong passwords), turn "Pay online" on/off `{ isEnabled }`, or disconnect; the secret is sealed and never sent back |
 | POST | `/api/public/orders/:id/pay-online` | Device (must own it) | Ready order only: `{ url }` of a Razorpay payment page (made with the café's keys, ₹ from the server, 30 minutes, reused while it lasts), or `{ isPaid, order, restaurant }`; `409 NOT_READY`, `409 ONLINE_PAYMENT_OFF`, `502 ONLINE_PAYMENT_FAILED` |
 | POST | `/api/public/orders/:id/check-online` | Device (must own it) | After Razorpay sends the customer back: the server asks Razorpay (GET payment link) and marks the order `paid` / `online` / `paidMarkedBy: razorpay` / `paymentCheck: received` only if the link is paid in full for this order |
 | POST | `/api/orders/:id/check-online` | Owner | The same check, for a customer who never came back |
 | GET | `/api/push/public-key` | Owner | `{ publicKey }` for turning on new-order alerts (`503 PUSH_NOT_CONFIGURED` without VAPID keys) |
 | POST, DELETE | `/api/push/subscriptions` | Owner | Save `{ endpoint, keys }` / forget `{ endpoint }` for this browser; only https endpoints on fcm.googleapis.com, updates.push.services.mozilla.com, web.push.apple.com and *.notify.windows.com (no request forgery) |
 | POST | `/api/push/test` | Owner | `{ endpoint }`: a test alert to this browser only |
-| POST | `/api/jobs/daily-reports` | `X-Job-Secret` | Nightly: each owner with something today gets the day by email (orders, cash/UPI, unpaid, top dishes; not when switched off in Settings), `ADMIN_EMAILS` get the new cafés and totals; once per business day (`JobRun`); `502` with `{ status, failed }` when any email fails (the GitHub run turns red; if nothing was sent the day is not marked done, so it can run again), `503` without email set up, `404` without the right secret |
+| POST | `/api/jobs/daily-reports` | `X-Job-Secret` | Nightly: each owner with something today gets the day by email (orders, cash/UPI, unpaid, top dishes; not when switched off in Settings), `ADMIN_EMAILS` get the new cafés, totals and plan payments; owners get plan reminders (a week and a day before the end, and when it ends; once per stage per end date) and `ADMIN_EMAILS` one email listing the plans that ended; unpaid plan payment pages from the last 2 days are checked with Razorpay first; once per business day (`JobRun`); `502` with `{ status, failed }` when any email fails (the GitHub run turns red; if nothing was sent the day is not marked done, so it can run again), `503` without email set up, `404` without the right secret |
 | POST | `/api/auth/forgot-password` | — | `{ email }` → always `202 { ok: true }` (answered before any lookup); emails a 6-digit code if the account exists; `503 EMAIL_NOT_CONFIGURED` without Brevo; `429` after 3 codes an hour per email (kept in MongoDB) or 10 an hour per network |
 | POST | `/api/auth/reset-password` | — | `{ email, code, newPassword }` → `200 { token, staff, restaurant }`; `400 INVALID_CODE` for any wrong, expired, used or unknown case; wrong tries count like wrong login passwords |
+| GET | `/api/billing` | Owner (open when the plan ended) | Plan page: `{ plans, isPaymentOn, payBlock: null | 'paused' | 'no-end-date', lastPayment, restaurant }`. First asks Razorpay about this café's unpaid payment pages from the last 2 days (at most 3) and adds the time for any paid in full |
+| POST | `/api/billing/checkout` | Owner (open when the plan ended) | `{ planId }` → `{ url }` of a Razorpay payment page on ScanServe's own account (₹ from the server's price list, 30 minutes, reused for the same plan while it lasts); `503 BILLING_OFF` without keys, `409 CAFE_PAUSED`, `409 NO_END_DATE`, `502 BILLING_FAILED` (and an alert email to `ADMIN_EMAILS`, at most every 6 hours). Both billing routes: 40 requests per 15 minutes per café |
 | GET | `/api/admin/cafes` | Admin | Every café (newest first, max 500) with plan, owner and orders in the last 30 days |
 | PATCH | `/api/admin/cafes/:id` | Admin | `{ addDays }` (1–400, from the current end or today), `{ hasNoEndDate: true }` or `{ isSuspended }` |
 | POST | `/api/admin/cafes/:id/reset-password` | Admin | `{ adminPassword }` → `{ email, temporaryPassword }` once (`Cache-Control: no-store`); raises the owner's `tokenVersion` |
 
 **First-day checklist and blocked phones (2026-12-12).** The Overview shows "Get your café ready" (dishes, cover or logo, QR poster, kitchen screen, a test order) until every step is done or the owner hides it; the QR and kitchen steps are remembered in the browser (`lib/setupStorage.js`), the rest come from `GET /api/restaurant/setup`. For fake or prank orders, the kitchen Cancel sheet has "Cancel and block this phone": that device gets `403 DEVICE_BLOCKED` ("Please order at the counter") when it orders at this café, and Settings lists blocked phones with Unblock. A phone that clears its browser data gets a new device ID, so blocking stops casual pranks, not a determined attacker; "Taking orders" off is the backstop.
 
-**Plans and the admin page (2026-12-12).** Every new café gets a 30-day free trial (`planEndsAt`); cafés from before have no end date. A café takes orders only when the owner's switch is on **and** the plan is active (not `isSuspended`, and `planEndsAt` empty or in the future). Otherwise the customer menu shows the usual "not taking orders" (the public `isAcceptingOrders` is the combined value, with no plan details), `POST /api/public/:slug/orders` answers `409 NOT_ACCEPTING_ORDERS`, and the owner keeps every page and all data. The owner's `restaurant` adds `plan: { endsAt, isSuspended, isActive }` (its `isAcceptingOrders` stays the owner's own switch), and the owner area shows a banner from 7 days before the end, with a WhatsApp renew link when `VITE_SUPPORT_EMAIL` is set. `staff` adds `isAdmin` and `hasTemporaryPassword`. Admin routes need the owner token **and** an email in `ADMIN_EMAILS`; anyone else gets `404 NOT_FOUND`. A password reset needs the admin's own password again (5 wrong attempts per 15 minutes, shared with Change password), so a stolen admin token alone cannot take over other cafés; the owner then logs in with the temporary password and is asked to choose their own.
+**Plans and the admin page (2026-12-12).** Every new café gets a 30-day free trial (`planEndsAt`); cafés from before have no end date. A café takes orders only when the owner's switch is on **and** the plan is active (not `isSuspended`, and `planEndsAt` empty or in the future). Otherwise the customer menu shows the usual "not taking orders" (the public `isAcceptingOrders` is the combined value, with no plan details), `POST /api/public/:slug/orders` answers `409 NOT_ACCEPTING_ORDERS`, and since 2026-12-17 the owner area is locked too (see below); no data is ever deleted. The owner's `restaurant` adds `plan: { endsAt, isSuspended, isActive }` (its `isAcceptingOrders` stays the owner's own switch), and the owner area shows a banner from 7 days before the end with a "Choose a plan" link (an email link while paused). `staff` adds `isAdmin` and `hasTemporaryPassword`. Admin routes need the owner token **and** an email in `ADMIN_EMAILS`; anyone else gets `404 NOT_FOUND`. A password reset needs the admin's own password again (5 wrong attempts per 15 minutes, shared with Change password), so a stolen admin token alone cannot take over other cafés; the owner then logs in with the temporary password and is asked to choose their own.
 | POST | `/api/devices` | — | Create or confirm a device ID |
 | GET | `/api/public/:slug/menu` | — | Restaurant info + all dishes (sold-out ones flagged) |
 | POST | `/api/public/:slug/orders` | Device | Place order: `{ customerName, items: [{ menuItemId, qty }] }` |
@@ -286,6 +291,8 @@ Each signature is for exactly one photo. It covers `allowed_formats=jpg,jpeg,png
 - **Owner auth:** `Authorization: Bearer <JWT>` (7-day expiry; payload `staffId`, `restaurantId`, `role`, `tokenVersion`). Full security rules: `Rules.md` section 5.
 - **Device auth:** header `X-Device-Id: <uuid>`; the server checks the device exists and owns the order.
 - **Order rules:** server recalculates every price from `MenuItem`; rejects unavailable dishes; max 2 open (`new` or `ready`, unpaid) orders per device at each café; max 20 of one dish per order.
+
+**Paid plans (2026-12-17).** After the 30-day trial a café pays ScanServe in advance for 1, 3, 6 or 12 months (₹299, ₹897, ₹1,399, ₹2,399; `server/src/config/plans.js`, shown by `client/src/lib/plans.js`, a test checks they match). The crossed-out price on longer plans is the monthly price × months, so the saving shown is real. Payment is a Razorpay Payment Link on ScanServe's own account (`BILLING_RAZORPAY_*`, live keys only), prefilled with the owner's name and email, coming back to `/owner/plan`. Only Razorpay's own answer counts: paid, in INR, in full, for this page's reference (`plan-<PlanPayment id>`). Marking the payment paid and adding its days happen in one MongoDB transaction, so the time is added once; it is added after the current end date (or from now if the plan already ended); a café with no end date is never changed. Then `ADMIN_EMAILS` get "Payment received" and the owner a receipt (sent after the answer; a failed email never undoes a payment). There is no automatic renewal and no webhook: the Plan page, its Check again button and the nightly job ask Razorpay. **Lock:** while the plan has ended or the café is paused, `requireActivePlan` answers `402 PLAN_ENDED` on `/api/menu`, `/api/orders`, `/api/restaurant`, `/api/uploads` and `/api/push`; `/api/auth`, `/api/billing` and `/api/admin` stay open. The client loads the café again on `PLAN_ENDED` and `RequireAuth` opens `/owner/plan`. Every sign-up also emails `ADMIN_EMAILS`.
 
 ## 7. Socket.io
 
@@ -319,9 +326,10 @@ The server assigns rooms from the verified JWT or device ID; clients cannot pick
 | Web Push (`web-push`, moved up 2026-12-13) | New-order alerts on owners' phones: `notifyNewOrder` after every order (not awaited), `public/sw.js` shows them and opens /kitchen on tap; gone browsers (404/410) are forgotten | 2026-12-13 |
 | GitHub Actions (`.github/workflows/daily-reports.yml`) | Starts the nightly reports at 17:00 UTC (10:30 pm IST) with the repository secret `JOB_SECRET` | 2026-12-13 |
 | Razorpay (each café's own account; Payment Links API over HTTPS with `fetch`, no SDK; 2026-12-16 at the developer's request) | Optional "Pay online": UPI, cards, net banking; Razorpay confirms the payment, the money goes to the café's bank, Razorpay's fee (about 2%) is the café's. Without it, payments go to the café's UPI ID and the owner checks them | 2026-12-16 |
-| Brevo (transactional email API, HTTPS, called with `fetch`) | Forgot password codes (free plan: 300 emails a day; Render's free plan blocks SMTP ports, HTTPS is allowed; without an own domain Brevo sends from a brevosend.com address) | 2026-12-13 |
+| Razorpay (ScanServe's own account, Payment Links API, live keys only; 2026-12-17 at the developer's request) | Cafés paying for their plan after the free trial; the money goes to ScanServe's bank, Razorpay keeps its fee (about 2% + GST) | 2026-12-17 |
+| Brevo (transactional email API, HTTPS, called with `fetch`) | Forgot password codes, nightly reports, plan reminders, receipts and the operator's emails (free plan: 300 emails a day; Render's free plan blocks SMTP ports, HTTPS is allowed; without an own domain Brevo sends from a brevosend.com address) | 2026-12-13 |
 
-No payment gateway. Money goes straight from the customer's UPI app to the café's UPI ID.
+Customers' money never passes through ScanServe: it goes from the customer's UPI app to the café's UPI ID, or through the café's own Razorpay account. Only the cafés' plan fees come to ScanServe's Razorpay account.
 
 ## 9. Environment variables
 
@@ -342,6 +350,8 @@ MAIL_FROM_EMAIL=         # a sender verified in Brevo; MAIL_FROM_NAME defaults t
 JOB_SECRET=              # optional: the nightly GitHub Actions job sends it in X-Job-Secret (32+ characters)
 VAPID_PUBLIC_KEY=        # optional, with VAPID_PRIVATE_KEY: new-order alerts (npm run push-keys)
 VAPID_PRIVATE_KEY=
+BILLING_RAZORPAY_KEY_ID=     # optional, with the secret: ScanServe's own Razorpay account for plan payments; live keys only (rzp_live_...), the server refuses to start with test keys
+BILLING_RAZORPAY_KEY_SECRET=
 
 # client/.env
 VITE_API_URL=http://localhost:5000

@@ -76,9 +76,13 @@ test('owners with orders get the day by email, you get the new cafés, once a da
     'switched off: no email',
   );
 
-  const toAdmin = fakeBrevo.inbox.find((mail) => mail.to[0].email === ADMIN_EMAIL);
+  // The operator also gets an email for each sign-up; the nightly report is the dated one.
+  const toAdmin = fakeBrevo.inbox.find(
+    (mail) => mail.to[0].email === ADMIN_EMAIL && mail.subject.startsWith('ScanServe 20'),
+  );
   assert.ok(toAdmin, 'the operator got the daily report');
   assert.match(toAdmin.textContent, new RegExp(`New: rep Cafe: /m/${busy.slug}`));
+  assert.match(toAdmin.textContent, /Plan payments today: \d+ · ₹/);
 
   const second = await runJob();
   assert.equal(second.data.status, 'already-sent', 'a second trigger the same day sends nothing');

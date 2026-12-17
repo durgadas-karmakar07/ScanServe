@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import Wordmark from '../../components/Wordmark.jsx';
 import { SUPPORT_EMAIL, supportEmailLink } from '../../lib/support.js';
 
-export const LEGAL_UPDATED = '13 December 2026';
+export const LEGAL_UPDATED = '17 December 2026';
 
 const LINK_CLASS =
   'inline-flex min-h-12 items-center font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary';
@@ -32,7 +32,7 @@ export function LegalSection({ title, children }) {
   );
 }
 
-// Plain reading page for the Terms and the Privacy policy.
+// Plain reading page for the Terms, the Privacy policy, Pricing and the Refund policy.
 export default function LegalLayout({ title, intro, children }) {
   useEffect(() => {
     document.title = `${title} · ScanServe`;
@@ -64,6 +64,12 @@ export default function LegalLayout({ title, intro, children }) {
           </Link>
           <Link to="/privacy" className={LINK_CLASS}>
             Privacy policy
+          </Link>
+          <Link to="/pricing" className={LINK_CLASS}>
+            Pricing
+          </Link>
+          <Link to="/refund-policy" className={LINK_CLASS}>
+            Refund policy
           </Link>
           <Link to="/" className={LINK_CLASS}>
             ScanServe home

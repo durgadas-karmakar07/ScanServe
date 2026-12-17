@@ -129,6 +129,16 @@ export const onlinePaymentLimiter = rateLimit({
   message: rateLimitMessage('Too many tries. Please wait a minute.'),
 });
 
+// The Plan page asks ScanServe's Razorpay account about payments and opens payment pages: enough
+// for an owner going back and forth, not enough to flood the account. Per café, after requireAuth.
+export const billingLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: FIFTEEN_MINUTES,
+  limit: 40,
+  keyGenerator: (req) => `billing:${req.auth.restaurantId}`,
+  message: rateLimitMessage('Too many tries. Please wait a few minutes.'),
+});
+
 // New customer devices. Only new IDs count (a phone confirming its existing ID gets 200), and
 // the limit is generous because many phones in India share one mobile-network IP.
 export const deviceCreateLimiter = rateLimit({

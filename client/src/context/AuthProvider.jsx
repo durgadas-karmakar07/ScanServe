@@ -61,6 +61,14 @@ export default function AuthProvider({ children }) {
     [],
   );
 
+  // The plan ended while the owner was using the app (the server answered PLAN_ENDED): load the
+  // café again, so RequireAuth sees the ended plan and opens the Plan page.
+  const reloadCafe = useCallback(() => {
+    getMe(token)
+      .then(({ staff, restaurant }) => setSession((current) => ({ ...current, staff, restaurant })))
+      .catch(() => {});
+  }, [token]);
+
   // Calls an owner API function with the current token: withAuth(getMenu) calls getMenu(token).
   // A 401 means the token expired or was revoked, so the owner is sent back to the login page.
   const withAuth = useCallback(
@@ -69,10 +77,11 @@ export default function AuthProvider({ children }) {
         return await apiFn(token, ...args);
       } catch (err) {
         if (err.status === 401) logout();
+        if (err.code === 'PLAN_ENDED') reloadCafe();
         throw err;
       }
     },
-    [token, logout],
+    [token, logout, reloadCafe],
   );
 
   // Keeps the header and other pages in step after the owner edits the café settings.

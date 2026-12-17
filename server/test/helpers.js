@@ -26,6 +26,7 @@ export function useApi(extraEnv = {}) {
       ...(await import('../src/models/Device.js')),
       ...(await import('../src/models/PasswordReset.js')),
       ...(await import('../src/models/PushSubscription.js')),
+      ...(await import('../src/models/PlanPayment.js')),
     };
     disconnectDb = db.disconnectDb;
     await db.connectDb();
@@ -37,13 +38,14 @@ export function useApi(extraEnv = {}) {
 
   after(async () => {
     const { Restaurant, Staff, MenuItem, Order, DailyCounter, Device, PasswordReset } = models;
-    const { PushSubscription } = models;
+    const { PushSubscription, PlanPayment } = models;
     // sanitizeFilter is on in the app, so operators written here are marked as trusted.
     const ids = () => mongoose.trusted({ $in: created.restaurantIds });
     const staffIds = (await Staff.find({ restaurantId: ids() }).select('_id')).map((s) => s._id);
     await Promise.all([
       PasswordReset.deleteMany({ staffId: mongoose.trusted({ $in: staffIds }) }),
       PushSubscription.deleteMany({ restaurantId: ids() }),
+      PlanPayment.deleteMany({ restaurantId: ids() }),
       Restaurant.deleteMany({ _id: ids() }),
       Staff.deleteMany({ restaurantId: ids() }),
       MenuItem.deleteMany({ restaurantId: ids() }),

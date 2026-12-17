@@ -6,13 +6,16 @@ import MenuPage from './features/customer/MenuPage.jsx';
 import OrderStatusPage from './features/customer/OrderStatusPage.jsx';
 import HealthPage from './features/health/HealthPage.jsx';
 import KitchenPage from './features/kitchen/KitchenPage.jsx';
+import PricingPage from './features/legal/PricingPage.jsx';
 import PrivacyPage from './features/legal/PrivacyPage.jsx';
+import RefundPage from './features/legal/RefundPage.jsx';
 import TermsPage from './features/legal/TermsPage.jsx';
 import LandingPage from './features/landing/LandingPage.jsx';
 import LoginPage from './features/owner/LoginPage.jsx';
 import MenuEditor from './features/owner/menu/MenuEditor.jsx';
 import OverviewPage from './features/owner/OverviewPage.jsx';
 import OwnerLayout from './features/owner/OwnerLayout.jsx';
+import PlanPage from './features/owner/plan/PlanPage.jsx';
 import QrPoster from './features/owner/QrPoster.jsx';
 import ForgotPasswordPage from './features/owner/ForgotPasswordPage.jsx';
 import RegisterPage from './features/owner/RegisterPage.jsx';
@@ -26,6 +29,8 @@ export default function App() {
       <Route path="/health" element={<HealthPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/pricing" element={<PricingPage />} />
+      <Route path="/refund-policy" element={<RefundPage />} />
       <Route path="/m/:slug" element={<MenuPage />} />
       <Route path="/m/:slug/order/:orderId" element={<OrderStatusPage />} />
       <Route path="/owner/login" element={<LoginPage />} />
@@ -40,6 +45,7 @@ export default function App() {
           <Route path="unpaid" element={<UnpaidPage />} />
           <Route path="qr" element={<QrPoster />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="plan" element={<PlanPage />} />
           <Route path="admin" element={<AdminPage />} />
         </Route>
       </Route>

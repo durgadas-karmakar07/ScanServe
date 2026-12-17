@@ -4,6 +4,10 @@ import dishShot from '../../assets/landing/dish-page.jpg';
 import kitchenShot from '../../assets/landing/kitchen.jpg';
 import payShot from '../../assets/landing/order-ready-pay.jpg';
 import overviewShot from '../../assets/landing/owner-overview.jpg';
+import { formatRupees } from '../../lib/format.js';
+import { MONTHLY_PRICE, PLANS, pricePerMonth, TRIAL_DAYS } from '../../lib/plans.js';
+
+const YEAR_PLAN = PLANS.find((plan) => plan.id === '1-year');
 
 // The live demo is the menu of a real café on the live site. VITE_DEMO_MENU_URL can point it
 // elsewhere: locally it points at the live site, because the local database has no such café.
@@ -125,6 +129,10 @@ export const FAQS = [
   {
     question: 'Can I mark a dish as sold out?',
     answer: 'Yes, with one switch in your menu. Customers see it at once and cannot order it.',
+  },
+  {
+    question: 'How much does it cost?',
+    answer: `The first ${TRIAL_DAYS} days are free, with no payment details. After that it is ${formatRupees(MONTHLY_PRICE)} a month, or ${formatRupees(YEAR_PLAN.price)} for a whole year (${formatRupees(pricePerMonth(YEAR_PLAN))} a month). No commission on your orders. See Pricing for every plan.`,
   },
   {
     question: 'How do I start?',

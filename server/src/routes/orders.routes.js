@@ -8,6 +8,7 @@ import {
 } from '../controllers/order.controller.js';
 import { ownerCheckOnline } from '../controllers/onlinePayment.controller.js';
 import { getOrderSummary } from '../controllers/summary.controller.js';
+import { requireActivePlan } from '../middleware/requireActivePlan.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
 import { idParamsSchema } from '../validators/common.js';
@@ -21,7 +22,8 @@ import {
 // The kitchen screen and the unpaid list (owner login). Customers use /api/public instead.
 const router = Router();
 
-router.use(requireAuth);
+// A café whose plan ended is locked until it pays (requireActivePlan).
+router.use(requireAuth, requireActivePlan);
 router.get('/', validate({ query: kitchenOrdersQuerySchema }), getKitchenOrders);
 // Before '/:id/...' routes; there is no GET /:id, so 'summary' cannot be read as an id.
 router.get('/summary', getOrderSummary);

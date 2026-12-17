@@ -19,6 +19,10 @@ export default function PrivacyPage() {
             your café name, menu link, one-line description, UPI ID, dishes, prices and photos
           </li>
           <li>your orders: what was ordered, totals, and how and when each order was paid</li>
+          <li>
+            your ScanServe plan payments: the plan, amount, date and Razorpay payment ID (not your
+            card or bank details)
+          </li>
         </ul>
         <p>
           <strong>About customers who order:</strong>
@@ -37,7 +41,8 @@ export default function PrivacyPage() {
           cash; ScanServe never receives the money. If a café uses online payment, the customer pays
           on Razorpay&apos;s own page and gives their payment details to Razorpay, not to us; we
           keep the café&apos;s Razorpay key locked (encrypted) only to ask Razorpay whether an order
-          was paid.
+          was paid. When an owner pays for a ScanServe plan, we give Razorpay their name and email
+          to fill in the payment form, and Razorpay handles the payment details.
         </p>
       </LegalSection>
 
@@ -51,7 +56,10 @@ export default function PrivacyPage() {
             to keep accounts safe: network addresses are counted for a short time to stop password
             guessing and spam orders
           </li>
-          <li>to manage the café&apos;s ScanServe plan and answer support requests</li>
+          <li>
+            to manage the café&apos;s ScanServe plan: take payments, send receipts and remind the
+            owner before the plan ends; and to answer support requests
+          </li>
           <li>
             to email the owner a password reset code when asked, and a nightly report of the
             day&apos;s orders (it can be switched off in Settings)
@@ -67,9 +75,9 @@ export default function PrivacyPage() {
       <LegalSection title="3. Where it is kept">
         <p>
           We use trusted providers to run ScanServe: MongoDB Atlas (database), Render (server),
-          Netlify (website), Cloudinary (photos), Brevo (emails) and, for cafés that use it,
-          Razorpay (online payments). New-order alerts travel encrypted through the browser
-          maker&apos;s alert service (for example Google or Apple), which cannot read them.
+          Netlify (website), Cloudinary (photos), Brevo (emails) and Razorpay (plan payments, and
+          online payments for cafés that use it). New-order alerts travel encrypted through the
+          browser maker&apos;s alert service (for example Google or Apple), which cannot read them.
           Providers store data on our behalf only, and some of their servers are outside India. Data
           travels over encrypted (HTTPS) connections.
         </p>

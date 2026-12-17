@@ -6,6 +6,7 @@ import {
   uploadSignatureDailyLimiter,
   uploadSignatureLimiter,
 } from '../middleware/rateLimit.js';
+import { requireActivePlan } from '../middleware/requireActivePlan.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
 import { uploadSignatureSchema } from '../validators/upload.validators.js';
@@ -17,6 +18,7 @@ const router = Router();
 router.post(
   '/signature',
   requireAuth,
+  requireActivePlan,
   uploadSignatureLimiter,
   uploadSignatureDailyLimiter,
   uploadIpDailyLimiter,

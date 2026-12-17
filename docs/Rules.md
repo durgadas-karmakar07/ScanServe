@@ -15,7 +15,7 @@ The standards every change to ScanServe follows: libraries, code style, naming, 
 - TypeScript, Next.js, Redux / Zustand / MobX (use React Context + hooks)
 - UI kits: MUI, Bootstrap, Chakra, Ant Design, shadcn (we build small components with Tailwind)
 - `axios` (use the `fetch` wrapper in `client/src/api/client.js`), `moment` (use `Intl` / plain `Date`)
-- Firebase, Supabase, any payment gateway (exception, 2026-12-16, with the developer's OK: each café may connect its OWN Razorpay account for optional "Pay online", called with `fetch`; ScanServe never holds money), any OTP/SMS service for customers (exception, 2026-12-13, with the developer's OK: owner "Forgot password" codes by email through Brevo's HTTPS API, called with `fetch`, no SDK)
+- Firebase, Supabase, any payment gateway (exceptions, with the developer's OK: 2026-12-16, each café may connect its OWN Razorpay account for optional "Pay online", called with `fetch`, and ScanServe never holds the café's money; 2026-12-17, cafés pay their ScanServe plan through ScanServe's own Razorpay account, also with `fetch`. Live keys only, never test mode), any OTP/SMS service for customers (exception, 2026-12-13, with the developer's OK: owner "Forgot password" codes by email through Brevo's HTTPS API, called with `fetch`, no SDK)
 - `express-async-handler` (Express 5 already catches errors from async handlers)
 
 Any new library needs the user's OK first. State what it does and why the current list is not enough.
@@ -84,6 +84,12 @@ Security is a hard requirement from Phase 1, not a later phase. Every change mus
 - `express.json({ limit: '10kb' })`.
 - The server recalculates every price and total from the database; prices sent by the client are ignored. Limits: max 20 of one dish, max 30 lines per order, max 2 open orders per device at each café.
 - The UPI ID must match `^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$`. UPI link parameters are built with `URLSearchParams`, and the amount always comes from the server.
+
+**Plans and payments to ScanServe**
+- Only Razorpay's own answer, fetched by the server, marks a plan payment paid: status paid, currency INR, the full amount, and this payment page's reference. The amount always comes from the server's price list.
+- A paid payment and the plan time it adds are saved in one transaction, so a repeated check never adds time twice.
+- A café whose plan ended or that is paused gets `402 PLAN_ENDED` on every owner route that runs the café; login, the Plan page and payment stay open, and no data is deleted.
+- Razorpay keys are live keys only (`rzp_live_`), for ScanServe's account (the server will not start with test keys) and for cafés' own accounts.
 
 **Socket.io**
 - The server, not the client, decides rooms: kitchen sockets join only the room of the `restaurantId` inside their verified JWT; device sockets join only `device:<their own deviceId>`.

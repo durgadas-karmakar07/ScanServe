@@ -1,12 +1,16 @@
 import { z } from 'zod';
 
-// Razorpay Dashboard → Account & Settings → API Keys: the Key ID and Key Secret (test or live).
+// Razorpay Dashboard → Account & Settings → API Keys: the live Key ID and Key Secret. Test keys
+// (no real money) are refused: ScanServe only takes real payments.
 export const razorpayKeysSchema = z
   .object({
     keyId: z
       .string({ error: 'Enter your Razorpay Key ID' })
       .trim()
-      .regex(/^rzp_(test|live)_[A-Za-z0-9]{8,30}$/, 'Starts with rzp_test_ or rzp_live_'),
+      .regex(
+        /^rzp_live_[A-Za-z0-9]{8,30}$/,
+        'Use your live Key ID (starts with rzp_live_). Test keys are not accepted',
+      ),
     keySecret: z
       .string({ error: 'Enter your Razorpay Key Secret' })
       .trim()
